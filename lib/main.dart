@@ -40,6 +40,7 @@ class SocialHomePage extends StatefulWidget {
 
 class _SocialHomePageState extends State<SocialHomePage> {
   int _tab = 0;
+  final List<Map<String, String>> _draftPosts = [];
   static const _tabs = ['Home', 'Explore', 'Create', 'Reels', 'Profile'];
   static const _icons = [
     Icons.home_rounded,
@@ -87,12 +88,24 @@ class _SocialHomePageState extends State<SocialHomePage> {
 
   Widget _buildTab() {
     if (_tab == 1) return const _PlaceholderPage(title: 'Explore', icon: Icons.explore_rounded, subtitle: 'Discover people and posts');
-    if (_tab == 2) return const _PlaceholderPage(title: 'Create', icon: Icons.add_a_photo_rounded, subtitle: 'Share something with your community');
+    if (_tab == 2) return _CreatePostPage(onPublish: (caption) {
+      setState(() {
+        _draftPosts.insert(0, {'caption': caption, 'tag': 'NEW POST'});
+        _tab = 0;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Post added to this local preview feed.')),
+      );
+    });
     if (_tab == 3) return const _PlaceholderPage(title: 'Reels', icon: Icons.play_circle_fill_rounded, subtitle: 'Short videos will appear here');
     if (_tab == 4) return const _PlaceholderPage(title: 'Your profile', icon: Icons.account_circle_rounded, subtitle: 'Your profile and posts will appear here');
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
+        ..._draftPosts.map((post) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: _PostCard(username: 'you', caption: post['caption']!, tag: post['tag']!),
+        )),
         SizedBox(
           height: 104,
           child: ListView(
@@ -126,6 +139,86 @@ class _SocialHomePageState extends State<SocialHomePage> {
   void _showNotice(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$feature module is not connected yet.')),
+    );
+  }
+}
+
+class _CreatePostPage extends StatefulWidget {
+  const _CreatePostPage({required this.onPublish});
+  final ValueChanged<String> onPublish;
+
+  @override
+  State<_CreatePostPage> createState() => _CreatePostPageState();
+}
+
+class _CreatePostPageState extends State<_CreatePostPage> {
+  final TextEditingController _captionController = TextEditingController();
+
+  @override
+  void dispose() {
+    _captionController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasText = _captionController.text.trim().isNotEmpty;
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text('Create a post', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('Write something to share with the NOVA community.', style: TextStyle(color: Colors.white60)),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF151827),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFF39304F)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(children: [
+                CircleAvatar(backgroundColor: Color(0xFF49327D), child: Icon(Icons.person)),
+                SizedBox(width: 10),
+                Text('Your profile', style: TextStyle(fontWeight: FontWeight.bold)),
+              ]),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _captionController,
+                minLines: 5,
+                maxLines: 9,
+                maxLength: 500,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'What would you like to share?',
+                  border: InputBorder.none,
+                ),
+              ),
+              const Divider(color: Color(0xFF39304F)),
+              const Row(children: [
+                Icon(Icons.image_outlined, color: Color(0xFFB69CFF)),
+                SizedBox(width: 8),
+                Expanded(child: Text('Photo and video uploads will be enabled with media storage.', style: TextStyle(fontSize: 12, color: Colors.white60))),
+              ]),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        FilledButton.icon(
+          onPressed: hasText ? () => widget.onPublish(_captionController.text.trim()) : null,
+          icon: const Icon(Icons.send_rounded),
+          label: const Text('Publish post'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+            backgroundColor: const Color(0xFF7650C8),
+          ),
+        ),
+        const SizedBox(height: 10),
+        const Text('Preview posts stay on this device session and are not uploaded to a server.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
+      ],
     );
   }
 }
