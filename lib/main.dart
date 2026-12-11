@@ -98,7 +98,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
       );
     });
     if (_tab == 3) return const _PlaceholderPage(title: 'Reels', icon: Icons.play_circle_fill_rounded, subtitle: 'Short videos will appear here');
-    if (_tab == 4) return const _PlaceholderPage(title: 'Your profile', icon: Icons.account_circle_rounded, subtitle: 'Your profile and posts will appear here');
+    if (_tab == 4) return _ProfilePage(posts: _draftPosts);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
@@ -415,6 +415,109 @@ class _PostCardState extends State<_PostCard> {
       ),
     );
   }
+}
+
+class _ProfilePage extends StatefulWidget {
+  const _ProfilePage({required this.posts});
+  final List<Map<String, String>> posts;
+  @override
+  State<_ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<_ProfilePage> {
+  String _name = 'NOVA Creator';
+  String _username = '@nova_user';
+  String _bio = 'Welcome to my NOVA SOCIAL profile ✨';
+
+  Future<void> _editProfile() async {
+    final name = TextEditingController(text: _name);
+    final username = TextEditingController(text: _username);
+    final bio = TextEditingController(text: _bio);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit profile'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, maxLength: 40, decoration: const InputDecoration(labelText: 'Display name')),
+          TextField(controller: username, maxLength: 24, decoration: const InputDecoration(labelText: 'Username')),
+          TextField(controller: bio, maxLength: 150, maxLines: 3, decoration: const InputDecoration(labelText: 'Bio')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (saved == true && mounted) {
+      setState(() {
+        _name = name.text.trim().isEmpty ? 'NOVA Creator' : name.text.trim();
+        _username = username.text.trim().isEmpty ? '@nova_user' : username.text.trim();
+        _bio = bio.text.trim();
+      });
+    }
+    name.dispose();
+    username.dispose();
+    bio.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 24, 20, 28), children: [
+      Row(children: [
+        const CircleAvatar(radius: 42, backgroundColor: Color(0xFF49327D), child: Icon(Icons.person_rounded, size: 48)),
+        const SizedBox(width: 24),
+        Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+          _ProfileStat(value: widget.posts.length.toString(), label: 'Posts'),
+          const _ProfileStat(value: '0', label: 'Followers'),
+          const _ProfileStat(value: '0', label: 'Following'),
+        ])),
+      ]),
+      const SizedBox(height: 18),
+      Text(_name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 2),
+      Text(_username, style: const TextStyle(color: Colors.white60)),
+      const SizedBox(height: 8),
+      Text(_bio.isEmpty ? 'No bio yet.' : _bio),
+      const SizedBox(height: 16),
+      OutlinedButton(onPressed: _editProfile, child: const Text('Edit profile')),
+      const SizedBox(height: 22),
+      const Divider(color: Color(0xFF39304F)),
+      const SizedBox(height: 12),
+      const Row(children: [Icon(Icons.grid_on_rounded, color: Color(0xFFB69CFF)), SizedBox(width: 8), Text('Your posts', style: TextStyle(fontWeight: FontWeight.bold))]),
+      const SizedBox(height: 12),
+      if (widget.posts.isEmpty)
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 18),
+          decoration: BoxDecoration(color: const Color(0xFF151827), borderRadius: BorderRadius.circular(16)),
+          child: const Column(children: [
+            Icon(Icons.photo_library_outlined, size: 38, color: Colors.white54),
+            SizedBox(height: 10),
+            Text('No posts yet', style: TextStyle(fontWeight: FontWeight.bold)),
+            SizedBox(height: 4),
+            Text('Your posts will appear here after you publish.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 12)),
+          ]),
+        )
+      else
+        ...widget.posts.map((post) => Card(
+          color: const Color(0xFF151827),
+          child: ListTile(leading: const Icon(Icons.article_outlined, color: Color(0xFFB69CFF)), title: Text(post['caption'] ?? ''), subtitle: const Text('Local preview post')),
+        )),
+      const SizedBox(height: 10),
+      const Text('Profile edits and post details are saved only in this app session. Account sync is not connected.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
+    ]);
+  }
+}
+
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({required this.value, required this.label});
+  final String value;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+    const SizedBox(height: 3),
+    Text(label, style: const TextStyle(fontSize: 11, color: Colors.white60)),
+  ]);
 }
 
 class _PlaceholderPage extends StatelessWidget {
