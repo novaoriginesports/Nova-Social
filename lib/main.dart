@@ -164,11 +164,85 @@ class _StoryBubble extends StatelessWidget {
   }
 }
 
-class _PostCard extends StatelessWidget {
+class _PostCard extends StatefulWidget {
   const _PostCard({required this.username, required this.caption, required this.tag});
   final String username;
   final String caption;
   final String tag;
+
+  @override
+  State<_PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<_PostCard> {
+  bool _liked = false;
+  bool _saved = false;
+  final List<String> _comments = [];
+
+  Future<void> _openComments() async {
+    final controller = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF151827),
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          18, 18, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 18,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Comments', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            if (_comments.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('Be the first to comment.', style: TextStyle(color: Colors.white60)),
+              )
+            else
+              ..._comments.map((comment) => ListTile(
+                dense: true,
+                leading: const CircleAvatar(radius: 15, child: Icon(Icons.person, size: 17)),
+                title: Text(comment),
+              )),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    autofocus: true,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _submitComment(controller, sheetContext),
+                    decoration: const InputDecoration(
+                      hintText: 'Write a comment…',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Post comment',
+                  onPressed: () => _submitComment(controller, sheetContext),
+                  icon: const Icon(Icons.send_rounded, color: Color(0xFFB69CFF)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+  }
+
+  void _submitComment(TextEditingController controller, BuildContext sheetContext) {
+    final value = controller.text.trim();
+    if (value.isEmpty) return;
+    setState(() => _comments.add(value));
+    Navigator.of(sheetContext).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Comment added on this preview.')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -181,7 +255,7 @@ class _PostCard extends StatelessWidget {
         children: [
           ListTile(
             leading: const CircleAvatar(backgroundColor: Color(0xFF49327D), child: Icon(Icons.person)),
-            title: Text(username, style: const TextStyle(fontWeight: FontWeight.bold)),
+            title: Text(widget.username, style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: const Text('NOVA SOCIAL'),
             trailing: const Icon(Icons.more_horiz_rounded),
           ),
@@ -198,23 +272,51 @@ class _PostCard extends StatelessWidget {
               ),
             ),
             child: Center(
-              child: Text(tag,
+              child: Text(widget.tag,
                   style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 3)),
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(children: [
-              IconButton(onPressed: () {}, icon: const Icon(Icons.favorite_border_rounded)),
-              IconButton(onPressed: () {}, icon: const Icon(Icons.mode_comment_outlined)),
-              IconButton(onPressed: () {}, icon: const Icon(Icons.send_rounded)),
+              IconButton(
+                tooltip: _liked ? 'Unlike' : 'Like',
+                onPressed: () => setState(() => _liked = !_liked),
+                icon: Icon(_liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    color: _liked ? Colors.pinkAccent : null),
+              ),
+              IconButton(
+                tooltip: 'Comments',
+                onPressed: _openComments,
+                icon: const Icon(Icons.mode_comment_outlined),
+              ),
+              IconButton(
+                tooltip: 'Share',
+                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Sharing will be enabled with the backend.')),
+                ),
+                icon: const Icon(Icons.send_rounded),
+              ),
               const Spacer(),
-              IconButton(onPressed: () {}, icon: const Icon(Icons.bookmark_border_rounded)),
+              IconButton(
+                tooltip: _saved ? 'Remove bookmark' : 'Save post',
+                onPressed: () => setState(() => _saved = !_saved),
+                icon: Icon(_saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                    color: _saved ? const Color(0xFFB69CFF) : null),
+              ),
             ]),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Text(caption, style: const TextStyle(height: 1.4)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${_liked ? 1 : 0} likes  ·  ${_comments.length} comments',
+                    style: const TextStyle(fontSize: 12, color: Colors.white60)),
+                const SizedBox(height: 6),
+                Text(widget.caption, style: const TextStyle(height: 1.4)),
+              ],
+            ),
           ),
         ],
       ),
