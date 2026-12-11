@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'screens/auth_screen.dart';
 
 void main() => runApp(const NovaSocialApp());
 
@@ -19,7 +20,13 @@ class NovaSocialApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const SocialHomePage(),
+      home: Builder(
+        builder: (context) => AuthScreen(
+          onContinue: () => Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const SocialHomePage()),
+          ),
+        ),
+      ),
     );
   }
 }
