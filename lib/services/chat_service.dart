@@ -1,113 +1,112 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Firestore-backed direct messaging. Requires Firebase.initializeApp() and
-/// an authenticated Firebase user before these methods are called.
+/// Supabase-backed direct messaging. Supabase Auth is the identity source;
+/// messages and memberships are stored in Postgres.
 class ChatService {
-  ChatService({
-    FirebaseFirestore? firestore,
-    FirebaseAuth? auth,
-    FirebaseStorage? storage,
-  })  : _db = firestore ?? FirebaseFirestore.instance,
-        _auth = auth ?? FirebaseAuth.instance,
-        _storage = storage ?? FirebaseStorage.instance;
+  ChatService({SupabaseClient? client})
+      : _client = client ?? Supabase.instance.client;
 
-  final FirebaseFirestore _db;
-  final FirebaseAuth _auth;
-  final FirebaseStorage _storage;
+  final SupabaseClient _client;
 
   String get currentUid {
-    final user = _auth.currentUser;
-    if (user == null) throw StateError('Sign in to NOVA SOCIAL to use messages.');
-    return user.uid;
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw StateError('Sign in to NOVA SOCIAL to use messages.');
+    }
+    return user.id;
   }
 
-  String _chatId(String otherUid) {
-    final ids = [currentUid, otherUid]..sort();
-    return ids.join('_');
+  /// Streams the signed-in user's chat membership rows.
+  /// Each row contains chat_id and user_id.
+  Stream<List<Map<String, dynamic>>> watchChats() {
+    return _client
+        .from('chat_members')
+        .stream(primaryKey: ['chat_id', 'user_id'])
+        .eq('user_id', currentUid);
   }
 
-  CollectionReference<Map<String, dynamic>> get _chats => _db.collection('chats');
-
-  Stream<QuerySnapshot<Map<String, dynamic>>> watchChats() {
-    return _chats
-        .where('participantIds', arrayContains: currentUid)
-        .orderBy('updatedAt', descending: true)
-        .snapshots();
-  }
-
-  Stream<QuerySnapshot<Map<String, dynamic>>> watchMessages(String chatId) {
-    return _chats
-        .doc(chatId)
-        .collection('messages')
-        .orderBy('createdAt')
-        .snapshots();
+  Stream<List<Map<String, dynamic>>> watchMessages(String chatId) {
+    return _client
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .eq('chat_id', chatId)
+        .order('created_at');
   }
 
   Future<String> openChat({
     required String otherUid,
     required String otherName,
   }) async {
-    if (otherUid == currentUid) throw ArgumentError('You cannot message yourself.');
-    final id = _chatId(otherUid);
-    final ref = _chats.doc(id);
-    final snapshot = await ref.get();
-    if (!snapshot.exists) {
-      await ref.set({
-        'participantIds': [currentUid, otherUid]..sort(),
-        'participantNames': {currentUid: _auth.currentUser?.displayName ?? 'NOVA member', otherUid: otherName},
-        'lastMessage': '',
-        'updatedAt': FieldValue.serverTimestamp(),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+    final uid = currentUid;
+    if (otherUid == uid) {
+      throw ArgumentError('You cannot message yourself.');
     }
-    return id;
+
+    final chat = await _client
+        .from('chats')
+        .insert({'created_by': uid})
+        .select('id')
+        .single();
+
+    final chatId = chat['id'] as String;
+    await _client.from('chat_members').insert([
+      {'chat_id': chatId, 'user_id': uid},
+      {'chat_id': chatId, 'user_id': otherUid},
+    ]);
+    return chatId;
   }
 
-  Future<void> sendText({required String chatId, required String text}) async {
+  Future<void> sendText({
+    required String chatId,
+    required String text,
+  }) async {
     final body = text.trim();
     if (body.isEmpty) return;
-    await _sendMessage(chatId, {
-      'type': 'text',
-      'text': body,
-    }, body);
+    await _sendMessage(
+      chatId: chatId,
+      body: body,
+      messageType: 'text',
+    );
   }
 
-  Future<void> sendImage({required String chatId, required File image}) async {
+  Future<void> sendImage({
+    required String chatId,
+    required File image,
+  }) async {
     final uid = currentUid;
-    final messageRef = _chats.doc(chatId).collection('messages').doc();
-    final imageRef = _storage.ref('chats/$chatId/$uid-${messageRef.id}.jpg');
-    final upload = await imageRef.putFile(image);
-    final url = await upload.ref.getDownloadURL();
-    await messageRef.set({
-      'type': 'image',
-      'imageUrl': url,
-      'senderId': uid,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    await _chats.doc(chatId).update({
-      'lastMessage': 'Photo',
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    final path = 'chats/$chatId/$uid-${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await _client.storage.from('nova-posts').upload(path, image);
+    final url = await _client.storage
+        .from('nova-posts')
+        .createSignedUrl(path, 60 * 60 * 24 * 7);
+
+    await _sendMessage(
+      chatId: chatId,
+      body: '',
+      messageType: 'image',
+      mediaUrl: url,
+    );
   }
 
-  Future<void> _sendMessage(
-    String chatId,
-    Map<String, dynamic> payload,
-    String preview,
-  ) async {
+  Future<void> _sendMessage({
+    required String chatId,
+    required String body,
+    required String messageType,
+    String? mediaUrl,
+  }) async {
     final uid = currentUid;
-    await _chats.doc(chatId).collection('messages').add({
-      ...payload,
-      'senderId': uid,
-      'createdAt': FieldValue.serverTimestamp(),
+    await _client.from('messages').insert({
+      'chat_id': chatId,
+      'sender_id': uid,
+      'body': body,
+      'message_type': messageType,
+      if (mediaUrl != null) 'media_url': mediaUrl,
     });
-    await _chats.doc(chatId).update({
-      'lastMessage': preview,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+
+    await _client.from('chats').update({
+      'last_message_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', chatId);
   }
 }
