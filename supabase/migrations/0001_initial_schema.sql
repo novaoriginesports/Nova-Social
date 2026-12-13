@@ -101,9 +101,9 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $
-  select exists (
+  select p_user_id = auth.uid() and exists (
     select 1
     from public.chat_members m
     where m.chat_id = p_chat_id and m.user_id = p_user_id
