@@ -44,6 +44,8 @@ class SocialHomePage extends StatefulWidget {
 class _SocialHomePageState extends State<SocialHomePage> {
   int _tab = 0;
   final List<Map<String, String>> _draftPosts = [];
+  final List<Map<String, String>> _stories = [];
+  final ImagePicker _storyPicker = ImagePicker();
   static const _tabs = ['Home', 'Explore', 'Create', 'Reels', 'Profile'];
   static const _icons = [
     Icons.home_rounded,
@@ -113,13 +115,17 @@ class _SocialHomePageState extends State<SocialHomePage> {
           height: 104,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            children: const [
-              _StoryBubble(label: 'Your story', isAdd: true),
-              _StoryBubble(label: 'Aarav'),
-              _StoryBubble(label: 'Meera'),
-              _StoryBubble(label: 'Kabir'),
-              _StoryBubble(label: 'Ishita'),
-              _StoryBubble(label: 'Dev'),
+            children: [
+              _StoryBubble(label: 'Your story', isAdd: true, onTap: _addStory),
+              ..._stories.asMap().entries.map((entry) => _StoryBubble(
+                label: 'Your story ${entry.key + 1}',
+                onTap: () => _openStory(entry.key),
+              )),
+              _StoryBubble(label: 'Aarav', onTap: () => _showNotice('Aarav story')),
+              _StoryBubble(label: 'Meera', onTap: () => _showNotice('Meera story')),
+              _StoryBubble(label: 'Kabir', onTap: () => _showNotice('Kabir story')),
+              _StoryBubble(label: 'Ishita', onTap: () => _showNotice('Ishita story')),
+              _StoryBubble(label: 'Dev', onTap: () => _showNotice('Dev story')),
             ],
           ),
         ),
@@ -137,6 +143,40 @@ class _SocialHomePageState extends State<SocialHomePage> {
         ),
       ],
     );
+  }
+
+
+  Future<void> _addStory() async {
+    try {
+      final picked = await _storyPicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 2000,
+      );
+      if (picked == null || !mounted) return;
+      setState(() => _stories.insert(0, {
+        'path': picked.path,
+        'createdAt': DateTime.now().toIso8601String(),
+      }));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your story was added to this device preview.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not add story: $error')),
+      );
+    }
+  }
+
+  void _openStory(int index) {
+    if (index < 0 || index >= _stories.length) return;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => _StoryViewerPage(
+        stories: List<Map<String, String>>.from(_stories),
+        initialIndex: index,
+      ),
+    ));
   }
 
   void _showNotice(String feature) {
@@ -379,34 +419,155 @@ class _CreatePostPageState extends State<_CreatePostPage> {
 }
 
 class _StoryBubble extends StatelessWidget {
-  const _StoryBubble({required this.label, this.isAdd = false});
+  const _StoryBubble({required this.label, required this.onTap, this.isAdd = false});
   final String label;
   final bool isAdd;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: 76,
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFFEC4899)]),
-              border: Border.all(color: const Color(0xFF8B5CF6), width: 1),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFFEC4899)]),
+                border: Border.all(color: const Color(0xFF8B5CF6), width: 1),
+              ),
+              child: CircleAvatar(
+                radius: 28,
+                backgroundColor: const Color(0xFF202437),
+                child: Icon(isAdd ? Icons.add_rounded : Icons.play_arrow_rounded,
+                    size: 28, color: Colors.white70),
+              ),
             ),
-            child: CircleAvatar(
-              radius: 28,
-              backgroundColor: const Color(0xFF202437),
-              child: Icon(isAdd ? Icons.add_rounded : Icons.person_rounded,
-                  size: 28, color: Colors.white70),
+            const SizedBox(height: 6),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class _StoryViewerPage extends StatefulWidget {
+  const _StoryViewerPage({required this.stories, required this.initialIndex});
+  final List<Map<String, String>> stories;
+  final int initialIndex;
+
+  @override
+  State<_StoryViewerPage> createState() => _StoryViewerPageState();
+}
+
+class _StoryViewerPageState extends State<_StoryViewerPage> {
+  late final PageController _controller;
+  late int _index;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.initialIndex;
+    _controller = PageController(initialPage: widget.initialIndex);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: _controller,
+              itemCount: widget.stories.length,
+              onPageChanged: (value) => setState(() => _index = value),
+              itemBuilder: (context, index) => Center(
+                child: InteractiveViewer(
+                  child: Image.file(
+                    File(widget.stories[index]['path']!),
+                    fit: BoxFit.contain,
+                    width: double.infinity,
+                    height: double.infinity,
+                    errorBuilder: (_, __, ___) => const Center(
+                      child: Text('This story image is no longer available.'),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11)),
-        ],
+            Positioned(
+              top: 12, left: 16, right: 16,
+              child: Row(
+                children: List.generate(widget.stories.length, (i) => Expanded(
+                  child: Container(
+                    height: 3,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: i <= _index ? Colors.white : Colors.white38,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                )),
+              ),
+            ),
+            Positioned(
+              top: 25, left: 14, right: 8,
+              child: Row(
+                children: [
+                  const CircleAvatar(
+                    radius: 17,
+                    backgroundColor: Color(0xFF49327D),
+                    child: Icon(Icons.person, size: 18),
+                  ),
+                  const SizedBox(width: 9),
+                  const Expanded(
+                    child: Text('Your story', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            if (_index > 0)
+              Positioned(
+                left: 0, top: 80, bottom: 30, width: 70,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => _controller.previousPage(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                  ),
+                ),
+              ),
+            if (_index < widget.stories.length - 1)
+              Positioned(
+                right: 0, top: 80, bottom: 30, width: 70,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => _controller.nextPage(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
