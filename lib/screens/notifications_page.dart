@@ -148,3 +148,66 @@ class _StateMessage extends StatelessWidget {
     FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh_rounded), label: const Text('Try again')),
   ]));
 }
+class NotificationBell extends StatefulWidget {
+  const NotificationBell({super.key, required this.onPressed});
+  final VoidCallback onPressed;
+  @override
+  State<NotificationBell> createState() => _NotificationBellState();
+}
+
+class _NotificationBellState extends State<NotificationBell> {
+  final _client = Supabase.instance.client;
+  RealtimeChannel? _channel;
+  int _unread = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshCount();
+    final uid = _client.auth.currentUser?.id;
+    if (uid != null) {
+      _channel = _client.channel('nova-notification-badge-' + uid)
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'recipient_id', value: uid),
+          callback: (_) => _refreshCount(),
+        ).subscribe();
+    }
+  }
+
+  Future<void> _refreshCount() async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final rows = await _client.from('notifications').select('id')
+        .eq('recipient_id', uid).eq('is_read', false).limit(100);
+      if (mounted) setState(() => _unread = rows.length);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    if (_channel != null) _client.removeChannel(_channel!);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: _unread == 0 ? 'Notifications' : 'Notifications, ' + _unread.toString() + ' unread',
+    onPressed: widget.onPressed,
+    icon: Stack(clipBehavior: Clip.none, children: [
+      const Icon(Icons.notifications_none_rounded),
+      if (_unread > 0) Positioned(
+        right: -7, top: -6,
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+          decoration: BoxDecoration(color: const Color(0xFFFF4D78), borderRadius: BorderRadius.circular(10), border: Border.all(color: _bg, width: 1.5)),
+          child: Text(_unread > 99 ? '99+' : _unread.toString(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 9, height: 1.35, color: Colors.white, fontWeight: FontWeight.w900)),
+        ),
+      ),
+    ]),
+  );
+}
