@@ -392,9 +392,12 @@ class _ExplorePageState extends State<_ExplorePage> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
+    final matchingCreators = _creators.where((creator) => query.isEmpty || creator.values.any((value) => value.toLowerCase().contains(query))).toList();
+    final hashtags = ['#novasocial', '#gaming', '#photography', '#art', '#music', '#esports', '#creatorlife'];
+    final matchingHashtags = hashtags.where((tag) => query.isEmpty || tag.contains(query.startsWith('#') ? query : '#$query')).toList();
     final filtered = _items.where((item) {
       final matchesCategory = _category == 'For you' || item['category'] == _category;
-      final matchesQuery = query.isEmpty || item.values.any((value) => value.toLowerCase().contains(query));
+      final matchesQuery = query.isEmpty || item.values.any((value) => value.toLowerCase().contains(query)) || hashtags.any((tag) => tag.contains(query.startsWith('#') ? query : '#$query')) && item['category']!.toLowerCase().contains(query.replaceFirst('#', ''));
       return matchesCategory && matchesQuery;
     }).toList();
     return CustomScrollView(slivers: [
@@ -434,8 +437,16 @@ class _ExplorePageState extends State<_ExplorePage> {
               )).toList(),
             )),
             const SizedBox(height: 12),
-            const Text('Trending on NOVA', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
+            const Text('Trending hashtags', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 6, children: matchingHashtags.map((tag) => ActionChip(
+              label: Text(tag),
+              onPressed: () { _search.text = tag; _search.selection = TextSelection.collapsed(offset: _search.text.length); setState(() {}); },
+              backgroundColor: const Color(0xFF29213E),
+              side: BorderSide.none,
+              labelStyle: const TextStyle(color: Color(0xFFD5C4FF), fontSize: 12),
+            )).toList()),
+            const SizedBox(height: 12),
           ],
         )),
       ),
@@ -445,7 +456,7 @@ class _ExplorePageState extends State<_ExplorePage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Suggested creators', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
-            ..._creators.map((creator) {
+            ...matchingCreators.map((creator) {
               final handle = creator['handle']!;
               final isFollowing = _following.contains(handle);
               return Container(
@@ -479,7 +490,7 @@ class _ExplorePageState extends State<_ExplorePage> {
           ]),
         ),
       ),
-      if (filtered.isEmpty)
+      if (filtered.isEmpty && matchingCreators.isEmpty && matchingHashtags.isEmpty)
         const SliverFillRemaining(hasScrollBody: false, child: Center(child: Text('No results found. Try another search.')))
       else
         SliverPadding(
