@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/fcm_service.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.onContinue});
@@ -17,7 +18,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isSignUp = false;
   bool _hidePassword = true;
   bool _loading = false;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final SupabaseClient _client = Supabase.instance.client;
 
   @override
   void dispose() {
@@ -30,7 +31,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
-    if (_auth.currentUser != null) {
+    if (_client.auth.currentUser != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onContinue();
       });
@@ -42,30 +43,42 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() => _loading = true);
     try {
       if (_isSignUp) {
-        final credential = await _auth.createUserWithEmailAndPassword(
+        final response = await _client.auth.signUp(
           email: _email.text.trim(),
           password: _password.text,
+          data: {'display_name': _name.text.trim()},
         );
-        await credential.user?.updateDisplayName(_name.text.trim());
+        if (response.session == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Account created. Verify your email, then sign in.')),
+            );
+            setState(() => _isSignUp = false);
+          }
+          return;
+        }
       } else {
-        await _auth.signInWithEmailAndPassword(
+        await _client.auth.signInWithPassword(
           email: _email.text.trim(),
           password: _password.text,
         );
       }
+      await FcmService.instance.registerCurrentDevice();
       if (mounted) widget.onContinue();
-    } on FirebaseAuthException catch (e) {
-      String message = e.message ?? 'Authentication failed. Please try again.';
-      if (e.code == 'email-already-in-use') message = 'This email already has an account. Sign in instead.';
-      if (e.code == 'invalid-email') message = 'Please enter a valid email address.';
-      if (e.code == 'weak-password') message = 'Choose a stronger password.';
-      if (e.code == 'user-not-found' || e.code == 'wrong-password' || e.code == 'invalid-credential') message = 'Email or password is incorrect.';
-      if (e.code == 'too-many-requests') message = 'Too many attempts. Please try again later.';
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Something went wrong. Please try again.')),
-      );
+    } on AuthException catch (e) {
+      String message = e.message;
+      if (e.message.toLowerCase().contains('already registered')) {
+        message = 'This email already has an account. Sign in instead.';
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Sign-in failed: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -80,14 +93,18 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
     try {
-      await _auth.sendPasswordResetEmail(email: email);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password reset email sent. Check your inbox.')),
-      );
-    } on FirebaseAuthException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? 'Could not send reset email.')),
-      );
+      await _client.auth.resetPasswordForEmail(email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Password reset email sent. Check your inbox.')),
+        );
+      }
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
     }
   }
 
@@ -173,7 +190,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Secure email authentication powered by Firebase.',
+                  const Text('Secure email authentication powered by Supabase.',
                       textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white38)),
                 ],
               ),
