@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import 'screens/auth_screen.dart';
 import 'services/user_profile_service.dart';
 import 'services/fcm_service.dart';
+import 'services/social_post_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -80,7 +81,40 @@ class SocialHomePage extends StatefulWidget {
 
 class _SocialHomePageState extends State<SocialHomePage> {
   int _tab = 0;
-  final List<Map<String, String>> _draftPosts = [];
+  final List<Map<String, dynamic>> _posts = [];
+  final SocialPostService _postService = SocialPostService();
+  bool _feedLoading = true;
+  String? _feedError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFeed();
+  }
+
+  Future<void> _loadFeed() async {
+    try {
+      final rows = await _postService.loadFeed();
+      if (!mounted) return;
+      setState(() { _posts..clear()..addAll(rows); _feedLoading = false; _feedError = null; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _feedLoading = false; _feedError = error.toString(); });
+    }
+  }
+
+  Future<void> _publishPost(String caption, String? imagePath) async {
+    try {
+      await _postService.createPost(caption: caption, image: imagePath == null ? null : File(imagePath));
+      await _loadFeed();
+      if (!mounted) return;
+      setState(() => _tab = 0);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your post is live on NOVA.')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Post upload failed: $error')));
+    }
+  }
   final List<Map<String, String>> _stories = [];
   final List<Map<String, String>> _savedPosts = [];
   final ImagePicker _storyPicker = ImagePicker();
@@ -147,67 +181,37 @@ class _SocialHomePageState extends State<SocialHomePage> {
 
   Widget _buildTab() {
     if (_tab == 1) return const _ExplorePage();
-    if (_tab == 2) return _CreatePostPage(onPublish: (caption, imagePath) {
-      setState(() {
-        _draftPosts.insert(0, {'caption': caption, 'tag': 'NEW POST', 'imagePath': imagePath ?? ''});
-        _tab = 0;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Post added to this local preview feed.')),
-      );
-    });
+    if (_tab == 2) return _CreatePostPage(onPublish: _publishPost);
     if (_tab == 3) return const _ReelsPage();
-    if (_tab == 4) return _ProfilePage(posts: _draftPosts);
-    return ListView(
-      key: const PageStorageKey<String>('nova-home-feed'),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-      children: [
-        Padding(padding: const EdgeInsets.fromLTRB(2, 8, 2, 16), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    if (_tab == 4) return _ProfilePage(posts: _posts.map((p) => {'caption': p['caption']?.toString() ?? '', 'imagePath': '', 'mediaUrl': p['media_url']?.toString() ?? ''}).toList());
+    if (_feedLoading) return const Center(child: CircularProgressIndicator());
+    if (_feedError != null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.cloud_off_rounded, size: 42, color: Colors.white54),
+      const SizedBox(height: 12), const Text('Could not load the NOVA feed.'),
+      const SizedBox(height: 6), Text(_feedError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+      const SizedBox(height: 12), FilledButton.icon(onPressed: _loadFeed, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+    ])));
+    return RefreshIndicator(
+      onRefresh: _loadFeed,
+      child: ListView(
+        key: const PageStorageKey<String>('nova-home-feed'),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+        children: [
+          const Padding(padding: EdgeInsets.fromLTRB(2, 8, 2, 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Your universe.', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.8)),
-            SizedBox(height: 4), Text('A little inspiration from your community.', style: TextStyle(fontSize: 12, color: Colors.white54)),
+            SizedBox(height: 4), Text('Posts from real NOVA members.', style: TextStyle(fontSize: 12, color: Colors.white54)),
           ])),
-          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: const Color(0xFF10233A), borderRadius: BorderRadius.circular(30), border: Border.all(color: const Color(0xFF244A72))), child: const Row(children: [Icon(Icons.circle, size: 7, color: Color(0xFF57D6A3)), SizedBox(width: 6), Text('LIVE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1, color: Color(0xFF9BDDC7)))])),
-        ])),
-        SizedBox(
-          height: 108,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              _StoryBubble(label: 'Your story', isAdd: true, onTap: _addStory),
-              ..._stories.asMap().entries.map((entry) => _StoryBubble(
-                label: 'Your story ${entry.key + 1}',
-                onTap: () => _openStory(entry.key),
-              )),
-              _StoryBubble(label: 'Aarav', onTap: () => _showNotice('Aarav story')),
-              _StoryBubble(label: 'Meera', onTap: () => _showNotice('Meera story')),
-              _StoryBubble(label: 'Kabir', onTap: () => _showNotice('Kabir story')),
-              _StoryBubble(label: 'Ishita', onTap: () => _showNotice('Ishita story')),
-              _StoryBubble(label: 'Dev', onTap: () => _showNotice('Dev story')),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        ..._draftPosts.map((post) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: _PostCard(username: 'you', caption: post['caption']!, tag: post['tag']!, imagePath: post['imagePath'], initiallySaved: _isSaved(post), onSaveChanged: (saved) => _toggleSaved(post, saved)),
-        )),
-        _PostCard(
-          username: 'nova.community',
-          caption: 'Welcome to NOVA SOCIAL. Your space to connect, share and discover.',
-          tag: 'WELCOME',
-          initiallySaved: _isSaved({'username': 'nova.community', 'caption': 'Welcome to NOVA SOCIAL. Your space to connect, share and discover.', 'tag': 'WELCOME', 'imagePath': ''}),
-          onSaveChanged: (saved) => _toggleSaved({'username': 'nova.community', 'caption': 'Welcome to NOVA SOCIAL. Your space to connect, share and discover.', 'tag': 'WELCOME', 'imagePath': ''}, saved),
-        ),
-        const SizedBox(height: 14),
-        _PostCard(
-          username: 'nova.creators',
-          caption: 'A new community is taking shape. Share your ideas and meet your people.',
-          tag: 'COMMUNITY',
-          initiallySaved: _isSaved({'username': 'nova.creators', 'caption': 'A new community is taking shape. Share your ideas and meet your people.', 'tag': 'COMMUNITY', 'imagePath': ''}),
-          onSaveChanged: (saved) => _toggleSaved({'username': 'nova.creators', 'caption': 'A new community is taking shape. Share your ideas and meet your people.', 'tag': 'COMMUNITY', 'imagePath': ''}, saved),
-        ),
-      ],
+          if (_posts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 70), child: Column(children: [
+            Icon(Icons.dynamic_feed_rounded, size: 48, color: Colors.white38),
+            SizedBox(height: 12), Text('No posts yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            SizedBox(height: 6), Text('Be the first to share something with NOVA.', style: TextStyle(color: Colors.white54)),
+          ])),
+          ..._posts.map((post) => Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _CloudPostCard(post: post, service: _postService, onRefresh: _loadFeed),
+          )),
+        ],
+      ),
     );
   }
 
