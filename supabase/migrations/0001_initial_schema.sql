@@ -149,8 +149,9 @@ create policy "Members read membership" on public.chat_members
 for select to authenticated using (public.is_chat_member(chat_id, auth.uid()));
 create policy "Chat creator adds members" on public.chat_members
 for insert to authenticated with check (
-  user_id = auth.uid() and exists (
-    select 1 from public.chats c where c.id = chat_id and c.created_by = auth.uid()
+  exists (
+    select 1 from public.chats c
+    where c.id = chat_members.chat_id and c.created_by = (select auth.uid())
   )
 );
 create policy "Members read chat messages" on public.messages
