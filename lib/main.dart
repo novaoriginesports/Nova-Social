@@ -71,7 +71,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
           ),
           IconButton(
             tooltip: 'Notifications',
-            onPressed: () => _showNotice('Notifications'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _NotificationsPage())),
             icon: const Icon(Icons.notifications_none_rounded),
           ),
           const SizedBox(width: 4),
@@ -188,6 +188,84 @@ class _SocialHomePageState extends State<SocialHomePage> {
 }
 
 
+
+
+class _NotificationsPage extends StatefulWidget {
+  const _NotificationsPage({super.key});
+  @override
+  State<_NotificationsPage> createState() => _NotificationsPageState();
+}
+class _NotificationsPageState extends State<_NotificationsPage> {
+  final List<Map<String, dynamic>> _items = [
+    {'name':'Meera Kapoor','action':'liked your post.','time':'2 min ago','icon':Icons.favorite_rounded,'color':Colors.pinkAccent,'read':false},
+    {'name':'Aarav Sharma','action':'started following you.','time':'18 min ago','icon':Icons.person_add_alt_1_rounded,'color':Color(0xFF9B72F2),'read':false},
+    {'name':'Kabir Singh','action':'commented: “This is awesome!”','time':'1 hour ago','icon':Icons.chat_bubble_rounded,'color':Color(0xFF55A7E8),'read':false},
+    {'name':'Ishita Verma','action':'mentioned you in a comment.','time':'3 hours ago','icon':Icons.alternate_email_rounded,'color':Color(0xFFEFAD55),'read':true},
+    {'name':'Dev Malhotra','action':'liked your reel.','time':'Yesterday','icon':Icons.play_circle_fill_rounded,'color':Colors.pinkAccent,'read':true},
+  ];
+  void _markAllRead() => setState(() {
+    for (final item in _items) { item['read'] = true; }
+  });
+  @override
+  Widget build(BuildContext context) {
+    final unread = _items.where((item) => item['read'] == false).length;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [TextButton(onPressed: unread == 0 ? null : _markAllRead, child: const Text('Mark all read'))],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+        children: [
+          Row(children: [
+            const Expanded(child: Text('Recent activity', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            if (unread > 0) Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(color: const Color(0xFF7650C8), borderRadius: BorderRadius.circular(20)),
+              child: Text('$unread new', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          ..._items.asMap().entries.map((entry) {
+            final item = entry.value;
+            return InkWell(
+              borderRadius: BorderRadius.circular(15),
+              onTap: () => setState(() => item['read'] = true),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: item['read'] == true ? const Color(0xFF101522) : const Color(0xFF1B2032),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: Colors.white.withOpacity(0.045)),
+                ),
+                child: Row(children: [
+                  CircleAvatar(radius: 23, backgroundColor: const Color(0xFF49327D),
+                    child: Text(item['name'].toString()[0], style: const TextStyle(fontWeight: FontWeight.bold))),
+                  const SizedBox(width: 11),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text.rich(TextSpan(children: [
+                      TextSpan(text: item['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
+                      TextSpan(text: ' ' + item['action'].toString()),
+                    ])),
+                    const SizedBox(height: 4),
+                    Text(item['time'], style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                  ])),
+                  const SizedBox(width: 8),
+                  Icon(item['icon'] as IconData, color: item['color'] as Color, size: 21),
+                  if (item['read'] == false) ...[
+                    const SizedBox(width: 7),
+                    Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF9B72F2), shape: BoxShape.circle)),
+                  ],
+                ]),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
 
 class _ChatsPage extends StatelessWidget {
   const _ChatsPage({super.key});
