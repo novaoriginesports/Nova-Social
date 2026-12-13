@@ -243,7 +243,7 @@ class _ExplorePageState extends State<_ExplorePage> {
                       const SizedBox(height: 6),
                       Text(item['creator']!, style: const TextStyle(color: Colors.white60)),
                       const SizedBox(height: 12),
-                      Text('Explore \${item['category']} content from the NOVA community.'),
+                      Text('Explore ${item['category']} content from the NOVA community.'),
                       const SizedBox(height: 16),
                       SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('Done'))),
                     ]),
@@ -253,7 +253,7 @@ class _ExplorePageState extends State<_ExplorePage> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(18),
                     gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                    border: Border.all(color: Colors.white.withOpacity(0.08)),
                   ),
                   padding: const EdgeInsets.all(14),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
