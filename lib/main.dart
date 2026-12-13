@@ -7,6 +7,7 @@ import 'firebase_options.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'screens/auth_screen.dart';
+import 'screens/chat_pages.dart';
 import 'services/user_profile_service.dart';
 import 'services/fcm_service.dart';
 import 'services/social_post_service.dart';
@@ -151,7 +152,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
           ),
           IconButton(
             tooltip: 'Messages',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _ChatsPage())),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatInboxPage())),
             icon: const Icon(Icons.chat_bubble_outline_rounded),
           ),
           IconButton(
