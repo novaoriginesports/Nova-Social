@@ -63,7 +63,11 @@ class _AuthScreenState extends State<AuthScreen> {
           password: _password.text,
         );
       }
-      await FcmService.instance.registerCurrentDevice();
+      try {
+        await FcmService.instance.registerCurrentDevice();
+      } catch (_) {
+        // Authentication must still succeed if push permission or FCM setup is unavailable.
+      }
       if (mounted) widget.onContinue();
     } on AuthException catch (e) {
       String message = e.message;
