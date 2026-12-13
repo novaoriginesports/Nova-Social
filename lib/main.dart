@@ -1503,7 +1503,7 @@ class _ProfilePageState extends State<_ProfilePage> {
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => AuthScreen(
             onContinue: () => Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => SocialHomePage(isDark: widget.isDark, onToggleTheme: widget.onToggleTheme)),
+              MaterialPageRoute(builder: (_) => const NovaSocialApp()),
             ),
           )),
           (route) => false,
