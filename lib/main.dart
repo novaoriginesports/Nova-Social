@@ -7,27 +7,41 @@ import 'screens/auth_screen.dart';
 
 void main() => runApp(const NovaSocialApp());
 
-class NovaSocialApp extends StatelessWidget {
+class NovaSocialApp extends StatefulWidget {
   const NovaSocialApp({super.key});
+  @override
+  State<NovaSocialApp> createState() => _NovaSocialAppState();
+}
+
+class _NovaSocialAppState extends State<NovaSocialApp> {
+  bool _isDark = true;
+
+  void _toggleTheme() => setState(() => _isDark = !_isDark);
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'NOVA SOCIAL',
       debugShowCheckedModeBanner: false,
+      themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: const Color(0xFFF5F5F7),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF7650C8), brightness: Brightness.light),
+        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF5F5F7), foregroundColor: Color(0xFF1D1D1F)),
+        useMaterial3: true,
+      ),
+      darkTheme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF090B12),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF8B5CF6),
-          brightness: Brightness.dark,
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8B5CF6), brightness: Brightness.dark),
+        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF090B12), foregroundColor: Colors.white),
         useMaterial3: true,
       ),
       home: Builder(
         builder: (context) => AuthScreen(
           onContinue: () => Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const SocialHomePage()),
+            MaterialPageRoute(builder: (_) => SocialHomePage(isDark: _isDark, onToggleTheme: _toggleTheme)),
           ),
         ),
       ),
@@ -36,7 +50,9 @@ class NovaSocialApp extends StatelessWidget {
 }
 
 class SocialHomePage extends StatefulWidget {
-  const SocialHomePage({super.key});
+  const SocialHomePage({super.key, required this.isDark, required this.onToggleTheme});
+  final bool isDark;
+  final VoidCallback onToggleTheme;
 
   @override
   State<SocialHomePage> createState() => _SocialHomePageState();
@@ -65,6 +81,11 @@ class _SocialHomePageState extends State<SocialHomePage> {
         title: const Text('NOVA SOCIAL',
             style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.4)),
         actions: [
+          IconButton(
+            tooltip: widget.isDark ? 'Switch to light theme' : 'Switch to dark theme',
+            onPressed: widget.onToggleTheme,
+            icon: Icon(widget.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
+          ),
           IconButton(
             tooltip: 'Messages',
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _ChatsPage())),
