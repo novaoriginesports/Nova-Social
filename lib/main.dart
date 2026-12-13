@@ -46,6 +46,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
   int _tab = 0;
   final List<Map<String, String>> _draftPosts = [];
   final List<Map<String, String>> _stories = [];
+  final List<Map<String, String>> _savedPosts = [];
   final ImagePicker _storyPicker = ImagePicker();
   static const _tabs = ['Home', 'Explore', 'Create', 'Reels', 'Profile'];
   static const _icons = [
@@ -68,6 +69,11 @@ class _SocialHomePageState extends State<SocialHomePage> {
             tooltip: 'Messages',
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _ChatsPage())),
             icon: const Icon(Icons.chat_bubble_outline_rounded),
+          ),
+          IconButton(
+            tooltip: 'Saved posts',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _SavedPostsPage(posts: List<Map<String, String>>.from(_savedPosts)))),
+            icon: const Icon(Icons.bookmark_border_rounded),
           ),
           IconButton(
             tooltip: 'Notifications',
@@ -110,7 +116,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
       children: [
         ..._draftPosts.map((post) => Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: _PostCard(username: 'you', caption: post['caption']!, tag: post['tag']!, imagePath: post['imagePath']),
+          child: _PostCard(username: 'you', caption: post['caption']!, tag: post['tag']!, imagePath: post['imagePath'], initiallySaved: _isSaved(post), onSaveChanged: (saved) => _toggleSaved(post, saved)),
         )),
         SizedBox(
           height: 104,
@@ -131,21 +137,34 @@ class _SocialHomePageState extends State<SocialHomePage> {
           ),
         ),
         const SizedBox(height: 12),
-        const _PostCard(
+        _PostCard(
           username: 'nova.community',
           caption: 'Welcome to NOVA SOCIAL. Your space to connect, share and discover.',
           tag: 'WELCOME',
+          initiallySaved: _isSaved({'username': 'nova.community', 'caption': 'Welcome to NOVA SOCIAL. Your space to connect, share and discover.', 'tag': 'WELCOME', 'imagePath': ''}),
+          onSaveChanged: (saved) => _toggleSaved({'username': 'nova.community', 'caption': 'Welcome to NOVA SOCIAL. Your space to connect, share and discover.', 'tag': 'WELCOME', 'imagePath': ''}, saved),
         ),
         const SizedBox(height: 14),
-        const _PostCard(
+        _PostCard(
           username: 'nova.creators',
           caption: 'A new community is taking shape. Share your ideas and meet your people.',
           tag: 'COMMUNITY',
+          initiallySaved: _isSaved({'username': 'nova.creators', 'caption': 'A new community is taking shape. Share your ideas and meet your people.', 'tag': 'COMMUNITY', 'imagePath': ''}),
+          onSaveChanged: (saved) => _toggleSaved({'username': 'nova.creators', 'caption': 'A new community is taking shape. Share your ideas and meet your people.', 'tag': 'COMMUNITY', 'imagePath': ''}, saved),
         ),
       ],
     );
   }
 
+
+  String _postKey(Map<String, String> post) => (post['username'] ?? 'you') + '|' + (post['caption'] ?? '') + '|' + (post['tag'] ?? '') + '|' + (post['imagePath'] ?? '');
+  bool _isSaved(Map<String, String> post) => _savedPosts.any((item) => _postKey(item) == _postKey(post));
+  void _toggleSaved(Map<String, String> post, bool saved) {
+    setState(() {
+      _savedPosts.removeWhere((item) => _postKey(item) == _postKey(post));
+      if (saved) _savedPosts.add(Map<String, String>.from(post));
+    });
+  }
 
   Future<void> _addStory() async {
     try {
@@ -825,8 +844,31 @@ class _StoryViewerPageState extends State<_StoryViewerPage> {
   }
 }
 
+class _SavedPostsPage extends StatelessWidget {
+  const _SavedPostsPage({required this.posts});
+  final List<Map<String, String>> posts;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Saved posts', style: TextStyle(fontWeight: FontWeight.w800))),
+    body: posts.isEmpty
+      ? Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: const [
+          Icon(Icons.bookmark_border_rounded, size: 58, color: Colors.white54),
+          SizedBox(height: 12),
+          Text('No saved posts yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          SizedBox(height: 6),
+          Text('Tap the bookmark icon on any post to save it here.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+        ])))
+      : ListView(padding: const EdgeInsets.all(14), children: posts.reversed.map((post) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _PostCard(username: post['username'] ?? 'NOVA creator', caption: post['caption'] ?? '', tag: post['tag'] ?? 'POST', imagePath: post['imagePath'], initiallySaved: true),
+        )).toList()),
+  );
+}
+
 class _PostCard extends StatefulWidget {
-  const _PostCard({required this.username, required this.caption, required this.tag, this.imagePath});
+  const _PostCard({required this.username, required this.caption, required this.tag, this.imagePath, this.initiallySaved = false, this.onSaveChanged});
+  final bool initiallySaved;
+  final ValueChanged<bool>? onSaveChanged;
   final String username;
   final String caption;
   final String tag;
@@ -838,7 +880,7 @@ class _PostCard extends StatefulWidget {
 
 class _PostCardState extends State<_PostCard> {
   bool _liked = false;
-  bool _saved = false;
+  late bool _saved = widget.initiallySaved;
   final List<String> _comments = [];
 
   Future<void> _openComments() async {
@@ -977,7 +1019,10 @@ class _PostCardState extends State<_PostCard> {
               const Spacer(),
               IconButton(
                 tooltip: _saved ? 'Remove bookmark' : 'Save post',
-                onPressed: () => setState(() => _saved = !_saved),
+                onPressed: () {
+                  setState(() => _saved = !_saved);
+                  widget.onSaveChanged?.call(_saved);
+                },
                 icon: Icon(_saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
                     color: _saved ? const Color(0xFFB69CFF) : null),
               ),
