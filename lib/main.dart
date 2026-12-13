@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'screens/auth_screen.dart';
 
 void main() => runApp(const NovaSocialApp());
@@ -88,9 +91,9 @@ class _SocialHomePageState extends State<SocialHomePage> {
 
   Widget _buildTab() {
     if (_tab == 1) return const _PlaceholderPage(title: 'Explore', icon: Icons.explore_rounded, subtitle: 'Discover people and posts');
-    if (_tab == 2) return _CreatePostPage(onPublish: (caption) {
+    if (_tab == 2) return _CreatePostPage(onPublish: (caption, imagePath) {
       setState(() {
-        _draftPosts.insert(0, {'caption': caption, 'tag': 'NEW POST'});
+        _draftPosts.insert(0, {'caption': caption, 'tag': 'NEW POST', 'imagePath': imagePath ?? ''});
         _tab = 0;
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -104,7 +107,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
       children: [
         ..._draftPosts.map((post) => Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: _PostCard(username: 'you', caption: post['caption']!, tag: post['tag']!),
+          child: _PostCard(username: 'you', caption: post['caption']!, tag: post['tag']!, imagePath: post['imagePath']),
         )),
         SizedBox(
           height: 104,
@@ -145,7 +148,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
 
 class _CreatePostPage extends StatefulWidget {
   const _CreatePostPage({required this.onPublish});
-  final ValueChanged<String> onPublish;
+  final void Function(String caption, String? imagePath) onPublish;
 
   @override
   State<_CreatePostPage> createState() => _CreatePostPageState();
@@ -153,6 +156,20 @@ class _CreatePostPage extends StatefulWidget {
 
 class _CreatePostPageState extends State<_CreatePostPage> {
   final TextEditingController _captionController = TextEditingController();
+  final ImagePicker _picker = ImagePicker();
+  XFile? _selectedImage;
+  bool _pickingImage = false;
+  Future<void> _chooseImage() async {
+    setState(() => _pickingImage = true);
+    try {
+      final image = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 2000);
+      if (image != null && mounted) setState(() => _selectedImage = image);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not open gallery: $error')));
+    } finally {
+      if (mounted) setState(() => _pickingImage = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -197,18 +214,23 @@ class _CreatePostPageState extends State<_CreatePostPage> {
                   border: InputBorder.none,
                 ),
               ),
+              if (_selectedImage != null) ...[
+                ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(_selectedImage!.path), height: 190, width: double.infinity, fit: BoxFit.cover)),
+                Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => setState(() => _selectedImage = null), icon: const Icon(Icons.close_rounded), label: const Text('Remove photo'))),
+              ],
               const Divider(color: Color(0xFF39304F)),
-              const Row(children: [
-                Icon(Icons.image_outlined, color: Color(0xFFB69CFF)),
-                SizedBox(width: 8),
-                Expanded(child: Text('Photo and video uploads will be enabled with media storage.', style: TextStyle(fontSize: 12, color: Colors.white60))),
-              ]),
+              OutlinedButton.icon(
+                onPressed: _pickingImage ? null : _chooseImage,
+                icon: _pickingImage ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.photo_library_outlined),
+                label: Text(_selectedImage == null ? 'Choose photo from gallery' : 'Change photo'),
+              ),
+              const Text('Photo is attached locally for preview. Uploading it for other users requires cloud storage.', style: TextStyle(fontSize: 11, color: Colors.white60)),
             ],
           ),
         ),
         const SizedBox(height: 18),
         FilledButton.icon(
-          onPressed: hasText ? () => widget.onPublish(_captionController.text.trim()) : null,
+          onPressed: hasText ? () => widget.onPublish(_captionController.text.trim(), _selectedImage?.path) : null,
           icon: const Icon(Icons.send_rounded),
           label: const Text('Publish post'),
           style: FilledButton.styleFrom(
@@ -258,10 +280,11 @@ class _StoryBubble extends StatelessWidget {
 }
 
 class _PostCard extends StatefulWidget {
-  const _PostCard({required this.username, required this.caption, required this.tag});
+  const _PostCard({required this.username, required this.caption, required this.tag, this.imagePath});
   final String username;
   final String caption;
   final String tag;
+  final String? imagePath;
 
   @override
   State<_PostCard> createState() => _PostCardState();
@@ -364,10 +387,9 @@ class _PostCardState extends State<_PostCard> {
                 colors: [Color(0xFF34245E), Color(0xFF151827), Color(0xFF5B2858)],
               ),
             ),
-            child: Center(
-              child: Text(widget.tag,
-                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 3)),
-            ),
+            child: widget.imagePath != null && widget.imagePath!.isNotEmpty
+                ? ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(widget.imagePath!), width: double.infinity, height: 190, fit: BoxFit.cover))
+                : Center(child: Text(widget.tag, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 3))),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
