@@ -3,7 +3,7 @@ name: Android APK Build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, ui-2.0-nova-signature-dark]
     paths:
       - 'lib/**'
       - 'pubspec.yaml'

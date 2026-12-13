@@ -1,0 +1,362 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../services/chat_service.dart';
+
+const _chatBg = Color(0xFF070A12);
+const _chatCard = Color(0xFF101827);
+const _chatBlue = Color(0xFF79B8FF);
+const _chatPurple = Color(0xFF9A7BFF);
+
+class ChatInboxPage extends StatefulWidget {
+  const ChatInboxPage({super.key});
+
+  @override
+  State<ChatInboxPage> createState() => _ChatInboxPageState();
+}
+
+class _ChatInboxPageState extends State<ChatInboxPage> {
+  final _client = Supabase.instance.client;
+  final _service = ChatService();
+  final _search = TextEditingController();
+  List<Map<String, dynamic>> _chats = [];
+  bool _loading = true;
+  String? _error;
+  bool _startingChat = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadChats();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadChats() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final uid = _client.auth.currentUser?.id;
+      if (uid == null) throw StateError('Please sign in to view messages.');
+      final memberships = await _client.from('chat_members').select('chat_id').eq('user_id', uid);
+      final ids = List<Map<String, dynamic>>.from(memberships).map((e) => e['chat_id'] as String).toList();
+      final rows = <Map<String, dynamic>>[];
+      for (final chatId in ids) {
+        final members = await _client.from('chat_members').select('user_id').eq('chat_id', chatId);
+        final other = List<Map<String, dynamic>>.from(members).where((m) => m['user_id'] != uid).toList();
+        if (other.isEmpty) continue;
+        final otherId = other.first['user_id'] as String;
+        final profile = await _client.from('profiles').select('id,username,display_name,avatar_url').eq('id', otherId).maybeSingle();
+        final chat = await _client.from('chats').select('id,last_message_at').eq('id', chatId).maybeSingle();
+        final last = await _client.from('messages').select('body,message_type,created_at,sender_id').eq('chat_id', chatId).order('created_at', ascending: false).limit(1);
+        rows.add({
+          'chat_id': chatId,
+          'profile': profile ?? {'id': otherId, 'username': 'nova_member', 'display_name': 'NOVA member'},
+          'last_message': last.isEmpty ? null : last.first,
+          'last_message_at': chat?['last_message_at'],
+        });
+      }
+      rows.sort((a,b) => (b['last_message_at'] ?? '').toString().compareTo((a['last_message_at'] ?? '').toString()));
+      if (!mounted) return;
+      setState(() { _chats = rows; _loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _startNewChat() async {
+    if (_startingChat) return;
+    setState(() => _startingChat = true);
+    try {
+      final uid = _client.auth.currentUser?.id;
+      if (uid == null) throw StateError('Sign in first.');
+      final profiles = await _client.from('profiles').select('id,username,display_name,avatar_url,bio').neq('id', uid).order('created_at', ascending: false).limit(100);
+      if (!mounted) return;
+      final selected = await showModalBottomSheet<Map<String, dynamic>>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: _chatCard,
+        builder: (ctx) => _PeoplePicker(profiles: List<Map<String,dynamic>>.from(profiles)),
+      );
+      if (selected == null || !mounted) return;
+      final chatId = await _service.openChat(
+        otherUid: selected['id'] as String,
+        otherName: (selected['display_name'] ?? selected['username'] ?? 'NOVA member').toString(),
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ChatThreadPage(
+          chatId: chatId,
+          name: (selected['display_name'] ?? selected['username'] ?? 'NOVA member').toString(),
+          username: (selected['username'] ?? '').toString(),
+          avatarUrl: selected['avatar_url']?.toString(),
+        ),
+      ));
+      await _loadChats();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not start chat: $e')));
+    } finally {
+      if (mounted) setState(() => _startingChat = false);
+    }
+  }
+
+  String _preview(Map<String, dynamic>? message) {
+    if (message == null) return 'Start the conversation';
+    if (message['message_type'] == 'image') return '📷 Photo';
+    final body = (message['body'] ?? '').toString();
+    return body.isEmpty ? 'New message' : body;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _search.text.trim().toLowerCase();
+    final visible = _chats.where((chat) {
+      final p = chat['profile'] as Map<String,dynamic>;
+      return (p['username'] ?? '').toString().toLowerCase().contains(q) ||
+          (p['display_name'] ?? '').toString().toLowerCase().contains(q);
+    }).toList();
+    return Scaffold(
+      backgroundColor: _chatBg,
+      appBar: AppBar(
+        backgroundColor: _chatBg,
+        title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w900)),
+        actions: [
+          IconButton(onPressed: _startingChat ? null : _startNewChat, tooltip: 'New message',
+            icon: _startingChat ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.edit_outlined)),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadChats,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+          children: [
+            const Text('Your conversations', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.7)),
+            const SizedBox(height: 5),
+            const Text('Private conversations, synced with NOVA.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            const SizedBox(height: 18),
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Search conversations',
+                prefixIcon: const Icon(Icons.search_rounded),
+                filled: true, fillColor: _chatCard,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_loading) const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
+            else if (_error != null) _MessageState(icon: Icons.cloud_off_rounded, title: 'Messages could not load', detail: _error!, action: _loadChats)
+            else if (visible.isEmpty) _MessageState(
+              icon: Icons.forum_outlined,
+              title: q.isEmpty ? 'No conversations yet' : 'No matching conversations',
+              detail: q.isEmpty ? 'Start a real conversation with someone in the NOVA community.' : 'Try another name or username.',
+              action: _startNewChat,
+              actionLabel: 'New message',
+            )
+            else ...visible.map((chat) {
+              final profile = chat['profile'] as Map<String,dynamic>;
+              final name = (profile['display_name'] ?? profile['username'] ?? 'NOVA member').toString();
+              final username = (profile['username'] ?? '').toString();
+              final avatar = profile['avatar_url']?.toString();
+              final last = chat['last_message'] as Map<String,dynamic>?;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 9),
+                decoration: BoxDecoration(color: _chatCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF202B3D))),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
+                  leading: _ChatAvatar(name: name, url: avatar, radius: 25),
+                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                  subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(_preview(last), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 12))),
+                  trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white38),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatThreadPage(
+                      chatId: chat['chat_id'] as String, name: name, username: username, avatarUrl: avatar,
+                    )));
+                    if (mounted) _loadChats();
+                  },
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ChatThreadPage extends StatefulWidget {
+  const ChatThreadPage({super.key, required this.chatId, required this.name, required this.username, this.avatarUrl});
+  final String chatId, name, username;
+  final String? avatarUrl;
+  @override
+  State<ChatThreadPage> createState() => _ChatThreadPageState();
+}
+
+class _ChatThreadPageState extends State<ChatThreadPage> {
+  final _service = ChatService();
+  final _input = TextEditingController();
+  final _picker = ImagePicker();
+  bool _sending = false;
+
+  @override
+  void dispose() { _input.dispose(); super.dispose(); }
+
+  Future<void> _send() async {
+    final text = _input.text.trim();
+    if (text.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    _input.clear();
+    try { await _service.sendText(chatId: widget.chatId, text: text); }
+    catch (e) {
+      if (mounted) { _input.text = text; ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message failed: $e'))); }
+    } finally { if (mounted) setState(() => _sending = false); }
+  }
+
+  Future<void> _sendPhoto() async {
+    try {
+      final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1800);
+      if (file == null || !mounted) return;
+      setState(() => _sending = true);
+      await _service.sendImage(chatId: widget.chatId, image: File(file.path));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Photo could not send: $e')));
+    } finally { if (mounted) setState(() => _sending = false); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    return Scaffold(
+      backgroundColor: _chatBg,
+      appBar: AppBar(
+        backgroundColor: _chatBg,
+        title: Row(children: [
+          _ChatAvatar(name: widget.name, url: widget.avatarUrl, radius: 18),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+            Text(widget.username.isEmpty ? 'NOVA MEMBER' : '@${widget.username}', style: const TextStyle(fontSize: 10, color: Colors.white54)),
+          ])),
+        ]),
+      ),
+      body: Column(children: [
+        Expanded(child: StreamBuilder<List<Map<String,dynamic>>>(
+          stream: _service.watchMessages(widget.chatId),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return Center(child: Text('Could not load messages: ${snapshot.error}', textAlign: TextAlign.center));
+            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            final messages = snapshot.data!;
+            if (messages.isEmpty) return const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.waving_hand_rounded, size: 42, color: _chatPurple),
+              SizedBox(height: 12), Text('Say hello 👋', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              SizedBox(height: 5), Text('Your messages will appear here on both devices.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+            ]));
+            return ListView.builder(
+              reverse: true,
+              padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
+              itemCount: messages.length,
+              itemBuilder: (context, index) {
+                final message = messages[messages.length - 1 - index];
+                final mine = message['sender_id'] == uid;
+                final image = message['message_type'] == 'image';
+                final mediaUrl = message['media_url']?.toString() ?? '';
+                return Align(
+                  alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 290),
+                    margin: const EdgeInsets.only(bottom: 9),
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: mine ? const Color(0xFF173B62) : _chatCard,
+                      border: Border.all(color: mine ? const Color(0xFF285B8B) : const Color(0xFF202B3D)),
+                      borderRadius: BorderRadius.only(topLeft: const Radius.circular(18), topRight: const Radius.circular(18), bottomLeft: Radius.circular(mine ? 18 : 5), bottomRight: Radius.circular(mine ? 5 : 18)),
+                    ),
+                    child: image ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(mediaUrl, width: 220, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Text('Photo unavailable'))) :
+                      Text((message['body'] ?? '').toString(), style: const TextStyle(fontSize: 13, height: 1.35)),
+                  ),
+                );
+              },
+            );
+          },
+        )),
+        SafeArea(top: false, child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 12, 10),
+          child: Row(children: [
+            IconButton(onPressed: _sending ? null : _sendPhoto, icon: const Icon(Icons.add_photo_alternate_outlined, color: _chatBlue)),
+            Expanded(child: TextField(
+              controller: _input, onSubmitted: (_) => _send(), textInputAction: TextInputAction.send,
+              decoration: InputDecoration(hintText: 'Write a message…', filled: true, fillColor: _chatCard,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(25), borderSide: BorderSide.none),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12)),
+            )),
+            const SizedBox(width: 8),
+            IconButton.filled(onPressed: _sending ? null : _send, icon: _sending ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.arrow_upward_rounded)),
+          ]),
+        )),
+      ]),
+    );
+  }
+}
+
+class _PeoplePicker extends StatefulWidget {
+  const _PeoplePicker({required this.profiles});
+  final List<Map<String,dynamic>> profiles;
+  @override
+  State<_PeoplePicker> createState() => _PeoplePickerState();
+}
+class _PeoplePickerState extends State<_PeoplePicker> {
+  final _search = TextEditingController();
+  @override
+  void dispose() { _search.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    final q = _search.text.toLowerCase().trim();
+    final rows = widget.profiles.where((p) => (p['username'] ?? '').toString().toLowerCase().contains(q) || (p['display_name'] ?? '').toString().toLowerCase().contains(q)).toList();
+    return SafeArea(child: Padding(
+      padding: EdgeInsets.only(left:16,right:16,top:18,bottom:MediaQuery.of(context).viewInsets.bottom+16),
+      child: SizedBox(height: MediaQuery.of(context).size.height*.72, child: Column(children: [
+        const Text('New message', style: TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+        const SizedBox(height:14),
+        TextField(controller:_search,onChanged:(_)=>setState(()=>{}),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Find a NOVA creator')),
+        const SizedBox(height:10),
+        Expanded(child: rows.isEmpty ? const Center(child:Text('No creators found')) : ListView.builder(itemCount:rows.length,itemBuilder:(context,index){
+          final p=rows[index]; final name=(p['display_name']??p['username']??'NOVA member').toString();
+          return ListTile(leading:_ChatAvatar(name:name,url:p['avatar_url']?.toString(),radius:22),title:Text(name),subtitle:Text('@${p['username']??''}',style:const TextStyle(color:Colors.white54)),onTap:()=>Navigator.pop(context,p));
+        })),
+      ])),
+    ));
+  }
+}
+
+class _ChatAvatar extends StatelessWidget {
+  const _ChatAvatar({required this.name, this.url, required this.radius});
+  final String name; final String? url; final double radius;
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+    radius: radius,
+    backgroundColor: const Color(0xFF263B5A),
+    backgroundImage: url == null || url!.isEmpty ? null : NetworkImage(url!),
+    child: url == null || url!.isEmpty ? Text(name.isEmpty ? 'N' : name[0].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w900)) : null,
+  );
+}
+
+class _MessageState extends StatelessWidget {
+  const _MessageState({required this.icon, required this.title, required this.detail, required this.action, this.actionLabel = 'Try again'});
+  final IconData icon; final String title, detail, actionLabel; final VoidCallback action;
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(vertical:46,horizontal:18), child: Column(children:[
+    Icon(icon,size:44,color:_chatPurple), const SizedBox(height:12),
+    Text(title,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16)),
+    const SizedBox(height:6), Text(detail,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white54,fontSize:12)),
+    const SizedBox(height:14), FilledButton(onPressed:action,child:Text(actionLabel)),
+  ]));
+}
