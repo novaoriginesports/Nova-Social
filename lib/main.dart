@@ -161,10 +161,8 @@ class _SocialHomePageState extends State<SocialHomePage> {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _SavedPostsPage(posts: List<Map<String, String>>.from(_savedPosts)))),
             icon: const Icon(Icons.bookmark_border_rounded),
           ),
-          IconButton(
-            tooltip: 'Notifications',
+          NotificationBell(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsPage())),
-            icon: const Icon(Icons.notifications_none_rounded),
           ),
           const SizedBox(width: 4),
         ],
