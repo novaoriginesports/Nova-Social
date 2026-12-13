@@ -1258,6 +1258,9 @@ class _ProfilePageState extends State<_ProfilePage> {
   String? _avatarPath;
   int _followers = 0;
   int _following = 0;
+  bool _privateAccount = false;
+  bool _showActivity = true;
+  bool _allowMentions = true;
   final ImagePicker _picker = ImagePicker();
 
   Future<void> _changePhoto() async {
@@ -1302,14 +1305,42 @@ class _ProfilePageState extends State<_ProfilePage> {
       context: context,
       backgroundColor: const Color(0xFF151827),
       showDragHandle: true,
-      builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const ListTile(title: Text('Profile settings', style: TextStyle(fontWeight: FontWeight.bold))),
-        ListTile(leading: const Icon(Icons.person_outline), title: const Text('Edit profile'), onTap: () { Navigator.pop(sheetContext); _editProfile(); }),
-        ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Change profile photo'), onTap: () { Navigator.pop(sheetContext); _changePhoto(); }),
-        const ListTile(leading: Icon(Icons.lock_outline), title: Text('Privacy'), subtitle: Text('Privacy controls will be connected with the backend later.')),
-        const ListTile(leading: Icon(Icons.info_outline), title: Text('About NOVA SOCIAL'), subtitle: Text('Your space. Your people. Your story.')),
-        const SizedBox(height: 12),
-      ])),
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(builder: (context, updateSheet) => SafeArea(child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 18),
+        children: [
+          const ListTile(title: Text('Profile settings', style: TextStyle(fontWeight: FontWeight.bold))),
+          ListTile(leading: const Icon(Icons.person_outline), title: const Text('Edit profile'), onTap: () { Navigator.pop(sheetContext); _editProfile(); }),
+          ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Change profile photo'), onTap: () { Navigator.pop(sheetContext); _changePhoto(); }),
+          const Divider(color: Color(0xFF39304F)),
+          const ListTile(title: Text('Privacy controls', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('Choose what others can see.')),
+          SwitchListTile(
+            secondary: const Icon(Icons.lock_outline),
+            title: const Text('Private account'),
+            subtitle: const Text('Only approved followers can see your posts (preview setting).'),
+            value: _privateAccount,
+            onChanged: (value) { setState(() => _privateAccount = value); updateSheet(() {}); },
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.circle, size: 16),
+            title: const Text('Show activity status'),
+            subtitle: const Text('Let others see when you are active.'),
+            value: _showActivity,
+            onChanged: (value) { setState(() => _showActivity = value); updateSheet(() {}); },
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.alternate_email_rounded),
+            title: const Text('Allow mentions'),
+            subtitle: const Text('Allow people to mention your username.'),
+            value: _allowMentions,
+            onChanged: (value) { setState(() => _allowMentions = value); updateSheet(() {}); },
+          ),
+          const Divider(color: Color(0xFF39304F)),
+          const ListTile(leading: Icon(Icons.info_outline), title: Text('About NOVA SOCIAL'), subtitle: Text('Your space. Your people. Your story.')),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Text('These privacy controls are local preview settings. They do not restrict real accounts until backend rules are connected.', style: TextStyle(fontSize: 11, color: Colors.white54))),
+        ],
+      ))),
     );
   }
 
