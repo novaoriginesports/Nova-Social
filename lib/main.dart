@@ -2,10 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'firebase_options.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'screens/auth_screen.dart';
+import 'services/user_profile_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1340,6 +1344,9 @@ class _ProfilePageState extends State<_ProfilePage> {
   String _username = '@nova_user';
   String _bio = 'Welcome to my NOVA SOCIAL profile ✨';
   String? _avatarPath;
+  String? _avatarUrl;
+  bool _profileLoading = true;
+  final UserProfileService _profileService = UserProfileService();
   int _followers = 0;
   int _following = 0;
   bool _privateAccount = false;
@@ -1355,9 +1362,43 @@ class _ProfilePageState extends State<_ProfilePage> {
   bool _verificationRequested = false;
   final ImagePicker _picker = ImagePicker();
 
+  @override
+  void initState() {
+    super.initState();
+    _loadCloudProfile();
+  }
+
+  Future<void> _loadCloudProfile() async {
+    try {
+      final data = await _profileService.loadOrCreate();
+      if (!mounted) return;
+      setState(() {
+        _name = (data['displayName'] as String?)?.isNotEmpty == true ? data['displayName'] as String : _name;
+        final handle = (data['username'] as String?) ?? _username.replaceFirst('@', '');
+        _username = handle.startsWith('@') ? handle : '@$handle';
+        _bio = (data['bio'] as String?) ?? _bio;
+        _avatarUrl = data['photoUrl'] as String?;
+        _profileLoading = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _profileLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Profile sync failed: $error')));
+      }
+    }
+  }
+
   Future<void> _changePhoto() async {
     final picked = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 900);
-    if (picked != null && mounted) setState(() => _avatarPath = picked.path);
+    if (picked == null || !mounted) return;
+    setState(() => _avatarPath = picked.path);
+    try {
+      final url = await _profileService.uploadAvatar(File(picked.path));
+      if (mounted) setState(() => _avatarUrl = url);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile photo synced to NOVA.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Photo upload failed: $error')));
+    }
   }
 
   Future<void> _editProfile() async {
@@ -1386,6 +1427,12 @@ class _ProfilePageState extends State<_ProfilePage> {
         _username = handle.isEmpty ? '@nova_user' : (handle.startsWith('@') ? handle : '@$handle');
         _bio = bio.text.trim();
       });
+      try {
+        await _profileService.save(displayName: _name, username: _username, bio: _bio);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved to your NOVA account.')));
+      } catch (error) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save profile: $error')));
+      }
     }
     name.dispose();
     username.dispose();
@@ -1554,8 +1601,8 @@ class _ProfilePageState extends State<_ProfilePage> {
           CircleAvatar(
             radius: 43,
             backgroundColor: const Color(0xFF49327D),
-            backgroundImage: avatar == null ? null : FileImage(File(avatar)),
-            child: avatar == null ? const Icon(Icons.person_rounded, size: 48) : null,
+            backgroundImage: avatar != null ? FileImage(File(avatar)) : (_avatarUrl != null && _avatarUrl!.isNotEmpty ? NetworkImage(_avatarUrl!) : null) as ImageProvider?,
+            child: avatar == null && (_avatarUrl == null || _avatarUrl!.isEmpty) ? const Icon(Icons.person_rounded, size: 48) : null,
           ),
           Material(
             color: const Color(0xFF8B5CF6),
@@ -1630,8 +1677,9 @@ class _ProfilePageState extends State<_ProfilePage> {
             );
           },
         ),
+      if (_profileLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
       const SizedBox(height: 16),
-      const Text('Profile photo, edits and posts are saved only in this app session. Followers, privacy and account sync will work after backend integration.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
+      const Text('Profile details and photo sync with your Firebase account. Posts and follower counts are still local preview data.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
     ]);
   }
 }
