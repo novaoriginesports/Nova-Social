@@ -70,11 +70,20 @@ create table if not exists public.messages (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.device_tokens (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  token text not null unique,
+  platform text not null default 'android' check (platform in ('android','ios','web')),
+  updated_at timestamptz not null default now()
+);
+
 create index if not exists posts_user_created_idx on public.posts(user_id, created_at desc);
 create index if not exists posts_created_idx on public.posts(created_at desc);
 create index if not exists follows_following_idx on public.follows(following_id);
 create index if not exists comments_post_created_idx on public.comments(post_id, created_at);
 create index if not exists messages_chat_created_idx on public.messages(chat_id, created_at);
+create index if not exists device_tokens_user_idx on public.device_tokens(user_id);
 
 alter table public.profiles enable row level security;
 alter table public.posts enable row level security;
@@ -84,22 +93,8 @@ alter table public.comments enable row level security;
 alter table public.chats enable row level security;
 alter table public.chat_members enable row level security;
 alter table public.messages enable row level security;
-
--- SECURITY DEFINER avoids recursive RLS checks between chats and chat_members.
-create or replace function public.is_chat_member(target_chat uuid, target_user uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $
-  select exists (
-    select 1 from public.chat_members
-    where chat_id = target_chat and user_id = target_user
-  );
-$;
-revoke all on function public.is_chat_member(uuid, uuid) from public;
-grant execute on function public.is_chat_member(uuid, uuid) to authenticated;
+alter table public.device_tokens enable row level security;
+alter table public.device_tokens enable row level security;
 
 
 create policy "Profiles visible to signed-in users" on public.profiles
@@ -140,6 +135,11 @@ create policy "Users edit own comments" on public.comments
 for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "Users delete own comments" on public.comments
 for delete to authenticated using (auth.uid() = user_id);
+
+create policy "Users read own device tokens" on public.device_tokens for select to authenticated using ((select auth.uid()) = user_id);
+create policy "Users register own device tokens" on public.device_tokens for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "Users update own device tokens" on public.device_tokens for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "Users remove own device tokens" on public.device_tokens for delete to authenticated using ((select auth.uid()) = user_id);
 
 create policy "Members read their chats" on public.chats
 for select to authenticated using (public.is_chat_member(id, auth.uid()));
