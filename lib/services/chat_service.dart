@@ -117,6 +117,31 @@ class ChatService {
     });
   }
 
+  Stream<List<Map<String, dynamic>>> watchPresence(String userId) =>
+      _client.from('chat_presence').stream(primaryKey: ['user_id']).eq('user_id', userId);
+
+  Stream<List<Map<String, dynamic>>> watchTyping(String chatId) =>
+      _client.from('chat_typing').stream(primaryKey: ['chat_id', 'user_id']).eq('chat_id', chatId);
+
+  Future<void> updatePresence({required bool online}) async {
+    final uid = currentUid;
+    await _client.from('chat_presence').upsert({
+      'user_id': uid,
+      'is_online': online,
+      'last_seen': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  Future<void> setTyping({required String chatId, required bool typing}) async {
+    final uid = currentUid;
+    await _client.from('chat_typing').upsert({
+      'chat_id': chatId,
+      'user_id': uid,
+      'is_typing': typing,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'chat_id,user_id');
+  }
+
   Future<void> _sendMessage({
     required String chatId,
     required String body,
