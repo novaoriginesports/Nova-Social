@@ -1,0 +1,80 @@
+import 'dart:io';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class SocialPostService {
+  SocialPostService({SupabaseClient? client}) : _client = client ?? Supabase.instance.client;
+  final SupabaseClient _client;
+  String get _uid {
+    final id = _client.auth.currentUser?.id;
+    if (id == null) throw StateError('Please sign in first.');
+    return id;
+  }
+
+  Future<List<Map<String, dynamic>>> loadFeed({int limit = 50}) async {
+    final rows = await _client.from('posts')
+      .select('id,user_id,caption,media_url,media_type,created_at,profiles!posts_user_id_fkey(username,display_name,avatar_url)')
+      .order('created_at', ascending: false).limit(limit);
+    final posts = List<Map<String, dynamic>>.from(rows);
+    if (posts.isEmpty) return posts;
+    final ids = posts.map((p) => p['id'] as String).toList();
+    final likes = await _client.from('post_likes').select('post_id,user_id').inFilter('post_id', ids);
+    final comments = await _client.from('comments').select('post_id').inFilter('post_id', ids);
+    final likedByMe = <String>{};
+    final likeCounts = <String,int>{};
+    final commentCounts = <String,int>{};
+    for (final row in likes) {
+      final id = row['post_id'] as String;
+      likeCounts[id] = (likeCounts[id] ?? 0) + 1;
+      if (row['user_id'] == _uid) likedByMe.add(id);
+    }
+    for (final row in comments) {
+      final id = row['post_id'] as String;
+      commentCounts[id] = (commentCounts[id] ?? 0) + 1;
+    }
+    return posts.map((p) {
+      final id = p['id'] as String;
+      return {...p, 'like_count': likeCounts[id] ?? 0, 'comment_count': commentCounts[id] ?? 0, 'liked_by_me': likedByMe.contains(id)};
+    }).toList();
+  }
+
+  Future<void> createPost({required String caption, File? image}) async {
+    final uid = _uid;
+    String? mediaUrl;
+    var mediaType = 'text';
+    if (image != null) {
+      final ext = image.path.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+      final path = '$uid/posts/${DateTime.now().microsecondsSinceEpoch}.$ext';
+      await _client.storage.from('nova-posts').upload(path, image,
+        fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg'));
+      mediaUrl = _client.storage.from('nova-posts').getPublicUrl(path);
+      mediaType = 'image';
+    }
+    await _client.from('posts').insert({
+      'user_id': uid, 'caption': caption.trim(),
+      'media_url': mediaUrl, 'media_type': mediaType,
+    });
+  }
+
+  Future<bool> toggleLike(String postId, bool currentlyLiked) async {
+    final uid = _uid;
+    if (currentlyLiked) {
+      await _client.from('post_likes').delete().eq('post_id', postId).eq('user_id', uid);
+      return false;
+    }
+    await _client.from('post_likes').insert({'post_id': postId, 'user_id': uid});
+    return true;
+  }
+
+  Future<void> addComment(String postId, String body) async {
+    final text = body.trim();
+    if (text.isEmpty) return;
+    await _client.from('comments').insert({'post_id': postId, 'user_id': _uid, 'body': text});
+  }
+
+  Future<List<Map<String, dynamic>>> loadComments(String postId) async {
+    final rows = await _client.from('comments')
+      .select('id,body,created_at,user_id,profiles!comments_user_id_fkey(username,display_name,avatar_url)')
+      .eq('post_id', postId).order('created_at');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+}
