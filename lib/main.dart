@@ -90,7 +90,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
   }
 
   Widget _buildTab() {
-    if (_tab == 1) return const _PlaceholderPage(title: 'Explore', icon: Icons.explore_rounded, subtitle: 'Discover people and posts');
+    if (_tab == 1) return const _ExplorePage();
     if (_tab == 2) return _CreatePostPage(onPublish: (caption, imagePath) {
       setState(() {
         _draftPosts.insert(0, {'caption': caption, 'tag': 'NEW POST', 'imagePath': imagePath ?? ''});
@@ -143,6 +143,139 @@ class _SocialHomePageState extends State<SocialHomePage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$feature module is not connected yet.')),
     );
+  }
+}
+
+
+class _ExplorePage extends StatefulWidget {
+  const _ExplorePage({super.key});
+  @override
+  State<_ExplorePage> createState() => _ExplorePageState();
+}
+class _ExplorePageState extends State<_ExplorePage> {
+  final TextEditingController _search = TextEditingController();
+  String _category = 'For you';
+  static const List<Map<String, String>> _items = [
+    {'title': 'Creative studio', 'creator': '@nova.creators', 'category': 'Art', 'tag': 'CREATE', 'colors': 'purple'},
+    {'title': 'Street moments', 'creator': '@urban.frames', 'category': 'Photography', 'tag': 'FRAME', 'colors': 'pink'},
+    {'title': 'Gaming zone', 'creator': '@nova.esports', 'category': 'Gaming', 'tag': 'PLAY', 'colors': 'blue'},
+    {'title': 'Daily inspiration', 'creator': '@mindful.days', 'category': 'Lifestyle', 'tag': 'INSPIRE', 'colors': 'orange'},
+    {'title': 'Music corner', 'creator': '@soundwave', 'category': 'Music', 'tag': 'SOUND', 'colors': 'purple'},
+    {'title': 'Design lab', 'creator': '@pixel.lab', 'category': 'Art', 'tag': 'DESIGN', 'colors': 'blue'},
+  ];
+  @override
+  void dispose() { _search.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
+    final filtered = _items.where((item) {
+      final matchesCategory = _category == 'For you' || item['category'] == _category;
+      final matchesQuery = query.isEmpty || item.values.any((value) => value.toLowerCase().contains(query));
+      return matchesCategory && matchesQuery;
+    }).toList();
+    return CustomScrollView(slivers: [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+        sliver: SliverToBoxAdapter(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Explore', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 5),
+            const Text('Discover creators, communities and fresh ideas.', style: TextStyle(color: Colors.white60)),
+            const SizedBox(height: 18),
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Search creators, topics…',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _search.text.isEmpty ? null : IconButton(
+                  onPressed: () { _search.clear(); setState(() {}); },
+                  icon: const Icon(Icons.close_rounded),
+                ),
+                filled: true, fillColor: const Color(0xFF151827),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(height: 42, child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: ['For you', 'Art', 'Photography', 'Gaming', 'Lifestyle', 'Music'].map((category) => Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(category), selected: _category == category,
+                  onSelected: (_) => setState(() => _category = category),
+                  selectedColor: const Color(0xFF7650C8), backgroundColor: const Color(0xFF151827),
+                ),
+              )).toList(),
+            )),
+            const SizedBox(height: 12),
+            const Text('Trending on NOVA', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+          ],
+        )),
+      ),
+      if (filtered.isEmpty)
+        const SliverFillRemaining(hasScrollBody: false, child: Center(child: Text('No results found. Try another search.')))
+      else
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.88,
+            ),
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final item = filtered[index];
+              final colors = switch (item['colors']) {
+                'pink' => const [Color(0xFF7B285D), Color(0xFF24172F)],
+                'blue' => const [Color(0xFF214E78), Color(0xFF171C32)],
+                'orange' => const [Color(0xFF88502C), Color(0xFF2B1D2A)],
+                _ => const [Color(0xFF593B91), Color(0xFF211A3C)],
+              };
+              return InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => showModalBottomSheet<void>(
+                  context: context, backgroundColor: const Color(0xFF151827),
+                  builder: (sheetContext) => Padding(
+                    padding: const EdgeInsets.all(22),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(item['title']!, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      Text(item['creator']!, style: const TextStyle(color: Colors.white60)),
+                      const SizedBox(height: 12),
+                      Text('Explore \${item['category']} content from the NOVA community.'),
+                      const SizedBox(height: 16),
+                      SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('Done'))),
+                    ]),
+                  ),
+                ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                  ),
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Row(children: [
+                      const Icon(Icons.auto_awesome_rounded, size: 17, color: Colors.white70),
+                      const Spacer(),
+                      Text(item['category']!, style: const TextStyle(fontSize: 10, color: Colors.white70)),
+                    ]),
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(item['tag']!, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                      const SizedBox(height: 5),
+                      Text(item['title']!, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 3),
+                      Text(item['creator']!, style: const TextStyle(fontSize: 11, color: Colors.white70)),
+                    ]),
+                  ]),
+                ),
+              );
+            }, childCount: filtered.length),
+          ),
+        ),
+    ]);
   }
 }
 
