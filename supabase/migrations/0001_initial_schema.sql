@@ -94,6 +94,25 @@ alter table public.chats enable row level security;
 alter table public.chat_members enable row level security;
 alter table public.messages enable row level security;
 alter table public.device_tokens enable row level security;
+
+-- SECURITY DEFINER prevents recursive RLS evaluation when checking membership.
+create or replace function public.is_chat_member(p_chat_id uuid, p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $
+  select exists (
+    select 1
+    from public.chat_members m
+    where m.chat_id = p_chat_id and m.user_id = p_user_id
+  );
+$;
+
+revoke all on function public.is_chat_member(uuid, uuid) from public;
+grant execute on function public.is_chat_member(uuid, uuid) to authenticated;
+
 alter table public.device_tokens enable row level security;
 
 
