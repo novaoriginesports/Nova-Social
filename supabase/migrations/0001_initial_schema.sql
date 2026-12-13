@@ -48,6 +48,7 @@ create table if not exists public.comments (
 
 create table if not exists public.chats (
   id uuid primary key default gen_random_uuid(),
+  created_by uuid not null references public.profiles(id) on delete cascade,
   created_at timestamptz not null default now(),
   last_message_at timestamptz
 );
@@ -83,6 +84,23 @@ alter table public.comments enable row level security;
 alter table public.chats enable row level security;
 alter table public.chat_members enable row level security;
 alter table public.messages enable row level security;
+
+-- SECURITY DEFINER avoids recursive RLS checks between chats and chat_members.
+create or replace function public.is_chat_member(target_chat uuid, target_user uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $
+  select exists (
+    select 1 from public.chat_members
+    where chat_id = target_chat and user_id = target_user
+  );
+$;
+revoke all on function public.is_chat_member(uuid, uuid) from public;
+grant execute on function public.is_chat_member(uuid, uuid) to authenticated;
+
 
 create policy "Profiles visible to signed-in users" on public.profiles
 for select to authenticated using (true);
@@ -124,18 +142,20 @@ create policy "Users delete own comments" on public.comments
 for delete to authenticated using (auth.uid() = user_id);
 
 create policy "Members read their chats" on public.chats
-for select to authenticated using (
-  exists (select 1 from public.chat_members m where m.chat_id = id and m.user_id = auth.uid())
-);
+for select to authenticated using (public.is_chat_member(id, auth.uid()));
+create policy "Users create chats they own" on public.chats
+for insert to authenticated with check (created_by = auth.uid());
 create policy "Members read membership" on public.chat_members
-for select to authenticated using (
-  exists (select 1 from public.chat_members m where m.chat_id = chat_id and m.user_id = auth.uid())
+for select to authenticated using (public.is_chat_member(chat_id, auth.uid()));
+create policy "Chat creator adds members" on public.chat_members
+for insert to authenticated with check (
+  user_id = auth.uid() and exists (
+    select 1 from public.chats c where c.id = chat_id and c.created_by = auth.uid()
+  )
 );
-create policy "Users add themselves to chat" on public.chat_members
-for insert to authenticated with check (auth.uid() = user_id);
 create policy "Members read chat messages" on public.messages
 for select to authenticated using (
-  exists (select 1 from public.chat_members m where m.chat_id = messages.chat_id and m.user_id = auth.uid())
+  public.is_chat_member(messages.chat_id, auth.uid())
 );
 create policy "Members send as themselves" on public.messages
 for insert to authenticated with check (
