@@ -44,6 +44,14 @@ class ChatService {
       throw ArgumentError('You cannot message yourself.');
     }
 
+    // Reuse an existing one-to-one conversation instead of creating duplicates.
+    final mine = await _client.from('chat_members').select('chat_id').eq('user_id', uid);
+    final chatIds = List<Map<String, dynamic>>.from(mine).map((row) => row['chat_id'] as String).toList();
+    if (chatIds.isNotEmpty) {
+      final shared = await _client.from('chat_members').select('chat_id').eq('user_id', otherUid).inFilter('chat_id', chatIds);
+      if (shared.isNotEmpty) return shared.first['chat_id'] as String;
+    }
+
     final chat = await _client
         .from('chats')
         .insert({'created_by': uid})
