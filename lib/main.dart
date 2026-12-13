@@ -46,9 +46,16 @@ class _NovaSocialAppState extends State<NovaSocialApp> {
       ),
       darkTheme: ThemeData(
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF090B12),
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8B5CF6), brightness: Brightness.dark),
-        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF090B12), foregroundColor: Colors.white),
+        scaffoldBackgroundColor: const Color(0xFF070A12),
+        cardColor: const Color(0xFF101827),
+        dividerColor: const Color(0xFF202B3D),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF4D9CFF), brightness: Brightness.dark, surface: const Color(0xFF101827)).copyWith(primary: const Color(0xFF4D9CFF), secondary: const Color(0xFF9A7BFF), surface: const Color(0xFF101827)),
+        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF070A12), foregroundColor: Colors.white, elevation: 0, centerTitle: false, titleTextStyle: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Colors.white)),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: const Color(0xFF0B111D), indicatorColor: const Color(0xFF1A3558), elevation: 0, height: 68,
+          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(fontSize: 10, fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500, color: states.contains(WidgetState.selected) ? const Color(0xFF79B8FF) : Colors.white54)),
+          iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(color: states.contains(WidgetState.selected) ? const Color(0xFF79B8FF) : Colors.white54, size: 22)),
+        ),
         useMaterial3: true,
       ),
       home: Builder(
@@ -90,9 +97,17 @@ class _SocialHomePageState extends State<SocialHomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF090B12),
-        title: const Text('NOVA SOCIAL',
-            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+        backgroundColor: const Color(0xFF070A12),
+        titleSpacing: 18,
+        title: Row(children: [
+          Container(width: 34, height: 34, decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), gradient: const LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF8D72FF)])), child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 22)),
+          const SizedBox(width: 10),
+          const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('NOVA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2.1, fontSize: 18, height: 1)),
+            SizedBox(height: 3),
+            Text('SOCIAL', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 2.8, fontSize: 9, color: Color(0xFF79B8FF))),
+          ]),
+        ]),
         actions: [
           IconButton(
             tooltip: widget.isDark ? 'Switch to light theme' : 'Switch to dark theme',
@@ -117,17 +132,15 @@ class _SocialHomePageState extends State<SocialHomePage> {
           const SizedBox(width: 4),
         ],
       ),
-      body: _buildTab(),
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 260), switchInCurve: Curves.easeOutCubic, switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, 0.018), end: Offset.zero).animate(animation), child: child)),
+        child: KeyedSubtree(key: ValueKey<int>(_tab), child: _buildTab()),
+      ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
+        selectedIndex: _tab, labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         onDestinationSelected: (value) => setState(() => _tab = value),
-        destinations: List.generate(
-          _tabs.length,
-          (index) => NavigationDestination(
-            icon: Icon(_icons[index]),
-            label: _tabs[index],
-          ),
-        ),
+        destinations: List.generate(_tabs.length, (index) => NavigationDestination(icon: Icon(_icons[index]), selectedIcon: Icon(_icons[index], size: 25), label: _tabs[index])),
       ),
     );
   }
@@ -146,14 +159,18 @@ class _SocialHomePageState extends State<SocialHomePage> {
     if (_tab == 3) return const _ReelsPage();
     if (_tab == 4) return _ProfilePage(posts: _draftPosts);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      key: const PageStorageKey<String>('nova-home-feed'),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
-        ..._draftPosts.map((post) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: _PostCard(username: 'you', caption: post['caption']!, tag: post['tag']!, imagePath: post['imagePath'], initiallySaved: _isSaved(post), onSaveChanged: (saved) => _toggleSaved(post, saved)),
-        )),
+        Padding(padding: const EdgeInsets.fromLTRB(2, 8, 2, 16), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Your universe.', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.8)),
+            SizedBox(height: 4), Text('A little inspiration from your community.', style: TextStyle(fontSize: 12, color: Colors.white54)),
+          ])),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: const Color(0xFF10233A), borderRadius: BorderRadius.circular(30), border: Border.all(color: const Color(0xFF244A72))), child: const Row(children: [Icon(Icons.circle, size: 7, color: Color(0xFF57D6A3)), SizedBox(width: 6), Text('LIVE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1, color: Color(0xFF9BDDC7)))])),
+        ])),
         SizedBox(
-          height: 104,
+          height: 108,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
@@ -170,7 +187,11 @@ class _SocialHomePageState extends State<SocialHomePage> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
+        ..._draftPosts.map((post) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: _PostCard(username: 'you', caption: post['caption']!, tag: post['tag']!, imagePath: post['imagePath'], initiallySaved: _isSaved(post), onSaveChanged: (saved) => _toggleSaved(post, saved)),
+        )),
         _PostCard(
           username: 'nova.community',
           caption: 'Welcome to NOVA SOCIAL. Your space to connect, share and discover.',
@@ -353,42 +374,27 @@ class _ChatsPageState extends State<_ChatsPage> {
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
     final filtered = chats.where((chat) => chat.values.any((value) => value.toLowerCase().contains(query))).toList();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w800))),
-      body: ListView(padding: const EdgeInsets.all(14), children: [
-        TextField(
-          controller: _search,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            hintText:'Search people or conversations',
-            prefixIcon:const Icon(Icons.search),
-            suffixIcon: _search.text.isEmpty ? null : IconButton(onPressed: () { _search.clear(); setState(() {}); }, icon: const Icon(Icons.close)),
-            filled:true, fillColor:Theme.of(context).colorScheme.surfaceContainerHighest,
-            border:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:BorderSide.none),
-          ),
-        ),
-        const SizedBox(height:18),
-        const Text('CHATS',style:TextStyle(fontSize:12,letterSpacing:1.5,color:Colors.white54,fontWeight:FontWeight.bold)),
-        const SizedBox(height:8),
-        if (filtered.isEmpty) const Padding(padding: EdgeInsets.all(28), child: Center(child: Text('No conversations found.'))),
-        ...filtered.map((chat) => ListTile(
-          contentPadding:const EdgeInsets.symmetric(vertical:6,horizontal:4),
-          leading: Stack(children: [
-            CircleAvatar(radius:25,backgroundColor:const Color(0xFF49327D),child:Text(chat['name']![0],style:const TextStyle(fontWeight:FontWeight.bold))),
-            if (chat['online'] == 'yes') Positioned(right:0,bottom:0,child:Container(width:12,height:12,decoration:BoxDecoration(color:Colors.greenAccent,border:Border.all(color:Theme.of(context).scaffoldBackgroundColor,width:2),shape:BoxShape.circle))),
-          ]),
-          title:Text(chat['name']!,style:const TextStyle(fontWeight:FontWeight.bold)),
-          subtitle:Text(chat['message']!,maxLines:1,overflow:TextOverflow.ellipsis),
-          trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-            Text(chat['time']!,style:const TextStyle(color:Colors.white54,fontSize:11)),
-            const SizedBox(height:4),
-            if (chat['online'] == 'yes') const Text('Online',style:TextStyle(color:Colors.greenAccent,fontSize:10)),
-          ]),
-          onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>_ChatThreadPage(name:chat['name']!))),
-        )),
-      ]),
-    );
+    return Scaffold(appBar: AppBar(title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w900))), body: ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 24), children: [
+      const Text('Stay close.', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.7)),
+      const SizedBox(height: 4), const Text('Your conversations, all in one place.', style: TextStyle(fontSize: 12, color: Colors.white54)),
+      const SizedBox(height: 18),
+      TextField(controller: _search, onChanged: (_) => setState(() {}), decoration: InputDecoration(hintText: 'Search people or conversations', prefixIcon: const Icon(Icons.search_rounded), suffixIcon: _search.text.isEmpty ? null : IconButton(onPressed: () { _search.clear(); setState(() {}); }, icon: const Icon(Icons.close_rounded)), filled: true, fillColor: const Color(0xFF101827), border: OutlineInputBorder(borderRadius: BorderRadius.circular(17), borderSide: const BorderSide(color: Color(0xFF1D2A3C))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(17), borderSide: const BorderSide(color: Color(0xFF1D2A3C))))),
+      const SizedBox(height: 20), const Text('RECENT CHATS', style: TextStyle(fontSize: 10, letterSpacing: 1.6, color: Color(0xFF79B8FF), fontWeight: FontWeight.w900)), const SizedBox(height: 9),
+      if (filtered.isEmpty) const Padding(padding: EdgeInsets.all(28), child: Center(child: Text('No conversations found.'))),
+      ...filtered.map((chat) => Container(margin: const EdgeInsets.only(bottom: 8), decoration: BoxDecoration(color: const Color(0xFF101827), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF1D2A3C))), child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+        leading: Stack(children: [
+          Container(padding: const EdgeInsets.all(2), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF9A7BFF)])), child: CircleAvatar(radius: 23, backgroundColor: const Color(0xFF17283E), child: Text(chat['name']![0], style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white)))),
+          if (chat['online'] == 'yes') Positioned(right: 0, bottom: 0, child: Container(width: 11, height: 11, decoration: BoxDecoration(color: const Color(0xFF57D6A3), border: Border.all(color: const Color(0xFF101827), width: 2), shape: BoxShape.circle))),
+        ]),
+        title: Text(chat['name']!, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+        subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(chat['message']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white60))),
+        trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text(chat['time']!, style: const TextStyle(color: Colors.white38, fontSize: 10)), const SizedBox(height: 5), if (chat['online'] == 'yes') const Text('ONLINE', style: TextStyle(color: Color(0xFF57D6A3), fontSize: 8, letterSpacing: 0.8, fontWeight: FontWeight.w900))]),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _ChatThreadPage(name: chat['name']!))),
+      ))),
+    ]));
   }
+
 }
 
 class _ChatThreadPage extends StatefulWidget {
@@ -415,44 +421,28 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
     setState(() => _messages.add('__image__${image.path}'));
   }
   @override
-  Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Row(children:[
-      const CircleAvatar(radius:17,backgroundColor:Color(0xFF49327D),child:Icon(Icons.person,size:18)),
-      const SizedBox(width:10),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(widget.name,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
-        const Text('NOVA member • Demo chat',style:TextStyle(fontSize:11,color:Colors.white54)),
-      ])),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Row(children: [
+      Container(padding: const EdgeInsets.all(2), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF9A7BFF)])), child: const CircleAvatar(radius: 17, backgroundColor: Color(0xFF17283E), child: Icon(Icons.person_rounded, size: 18))),
+      const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)), const Text('NOVA MEMBER  ·  DEMO CHAT', style: TextStyle(fontSize: 8, letterSpacing: 1, color: Colors.white54))])),
     ])),
-    body:Column(children:[
-      Expanded(child:ListView.builder(padding:const EdgeInsets.all(16),itemCount:_messages.length,itemBuilder:(context,index) {
-        final message = _messages[index];
-        final isImage = message.startsWith('__image__');
-        final outgoing = index.isOdd;
-        return Align(
-          alignment:outgoing?Alignment.centerRight:Alignment.centerLeft,
-          child:Container(
-            margin:const EdgeInsets.only(bottom:10),
-            padding:const EdgeInsets.all(8),
-            constraints:const BoxConstraints(maxWidth:290),
-            decoration:BoxDecoration(color:outgoing?const Color(0xFF6845B5):Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(17)),
-            child:isImage
-              ? ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.file(File(message.substring(9)),width:230,height:190,fit:BoxFit.cover))
-              : Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:5),child:Text(message)),
-          ),
-        );
+    body: Column(children: [
+      Expanded(child: ListView.builder(padding: const EdgeInsets.fromLTRB(14, 18, 14, 14), itemCount: _messages.length, itemBuilder: (context, index) {
+        final message = _messages[index]; final isImage = message.startsWith('__image__'); final outgoing = index.isOdd;
+        return Align(alignment: outgoing ? Alignment.centerRight : Alignment.centerLeft, child: Container(
+          margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(8), constraints: const BoxConstraints(maxWidth: 290),
+          decoration: BoxDecoration(color: outgoing ? const Color(0xFF173B62) : const Color(0xFF101827), border: Border.all(color: outgoing ? const Color(0xFF285B8B) : const Color(0xFF1D2A3C)), borderRadius: BorderRadius.only(topLeft: const Radius.circular(18), topRight: const Radius.circular(18), bottomLeft: Radius.circular(outgoing ? 18 : 5), bottomRight: Radius.circular(outgoing ? 5 : 18))),
+          child: isImage ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(message.substring(9)), width: 230, height: 190, fit: BoxFit.cover)) : Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), child: Text(message, style: const TextStyle(fontSize: 13, height: 1.35))),
+        ));
       })),
-      SafeArea(top:false,child:Padding(
-        padding:const EdgeInsets.fromLTRB(8,8,12,10),
-        child:Row(children:[
-          IconButton(tooltip:'Attach photo',onPressed:_attachImage,icon:const Icon(Icons.image_outlined)),
-          Expanded(child:TextField(controller:_input,onSubmitted:(_)=>_send(),textInputAction:TextInputAction.send,decoration:InputDecoration(hintText:'Message…',filled:true,fillColor:Theme.of(context).colorScheme.surfaceContainerHighest,border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide.none),contentPadding:const EdgeInsets.symmetric(horizontal:18,vertical:12)))),
-          const SizedBox(width:8),
-          IconButton.filled(onPressed:_send,icon:const Icon(Icons.send_rounded)),
-        ]),
-      )),
+      SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(10, 8, 12, 10), child: Row(children: [
+        IconButton(tooltip: 'Attach photo', onPressed: _attachImage, icon: const Icon(Icons.add_photo_alternate_outlined, color: Color(0xFF79B8FF))),
+        Expanded(child: TextField(controller: _input, onSubmitted: (_) => _send(), textInputAction: TextInputAction.send, decoration: InputDecoration(hintText: 'Write a message…', filled: true, fillColor: const Color(0xFF101827), border: OutlineInputBorder(borderRadius: BorderRadius.circular(25), borderSide: const BorderSide(color: Color(0xFF1D2A3C))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(25), borderSide: const BorderSide(color: Color(0xFF1D2A3C))), contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12)))),
+        const SizedBox(width: 8), Container(decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF7B6DFF)])), child: IconButton(onPressed: _send, color: Colors.white, icon: const Icon(Icons.arrow_upward_rounded))),
+      ]))),
     ]),
   );
+
 }
 
 class _ExplorePage extends StatefulWidget {
@@ -1099,87 +1089,45 @@ class _PostCardState extends State<_PostCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: const Color(0xFF151827),
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ListTile(
-            leading: const CircleAvatar(backgroundColor: Color(0xFF49327D), child: Icon(Icons.person)),
-            title: Text(widget.username, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: const Text('NOVA SOCIAL'),
-            trailing: const Icon(Icons.more_horiz_rounded),
-          ),
-          GestureDetector(
-            onTap: _openPostDetail,
-            child: Container(
-              height: 190,
-              width: double.infinity,
-              margin: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF34245E), Color(0xFF151827), Color(0xFF5B2858)],
-                ),
-              ),
-              child: widget.imagePath != null && widget.imagePath!.isNotEmpty
-                  ? ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(widget.imagePath!), width: double.infinity, height: 190, fit: BoxFit.cover))
-                  : Center(child: Text(widget.tag, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 3))),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(children: [
-              IconButton(
-                tooltip: _liked ? 'Unlike' : 'Like',
-                onPressed: () => setState(() => _liked = !_liked),
-                icon: Icon(_liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                    color: _liked ? Colors.pinkAccent : null),
-              ),
-              IconButton(
-                tooltip: 'Comments',
-                onPressed: _openComments,
-                icon: const Icon(Icons.mode_comment_outlined),
-              ),
-              IconButton(
-                tooltip: 'Share',
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Sharing will be enabled with the backend.')),
-                ),
-                icon: const Icon(Icons.send_rounded),
-              ),
-              const Spacer(),
-              IconButton(
-                tooltip: _saved ? 'Remove bookmark' : 'Save post',
-                onPressed: () {
-                  setState(() => _saved = !_saved);
-                  widget.onSaveChanged?.call(_saved);
-                },
-                icon: Icon(_saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                    color: _saved ? const Color(0xFFB69CFF) : null),
-              ),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${_liked ? 1 : 0} likes  ·  ${_comments.length} comments',
-                    style: const TextStyle(fontSize: 12, color: Colors.white60)),
-                const SizedBox(height: 6),
-                Text(widget.caption, style: const TextStyle(height: 1.4)),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(color: const Color(0xFF101827), borderRadius: BorderRadius.circular(23), border: Border.all(color: const Color(0xFF1D2A3C)), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 22, offset: const Offset(0, 10))]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(14, 13, 12, 12), child: Row(children: [
+          Container(padding: const EdgeInsets.all(2), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF9A7BFF)])), child: const CircleAvatar(radius: 19, backgroundColor: Color(0xFF14243A), child: Icon(Icons.person_rounded, color: Colors.white, size: 20))),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.username, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+            const SizedBox(height: 2), const Text('NOVA COMMUNITY  ·  JUST NOW', style: TextStyle(fontSize: 9, letterSpacing: 1, color: Colors.white54, fontWeight: FontWeight.w700)),
+          ])),
+          IconButton(onPressed: _openPostDetail, icon: const Icon(Icons.more_horiz_rounded, color: Colors.white70)),
+        ])),
+        GestureDetector(onTap: _openPostDetail, child: Container(
+          height: 224, width: double.infinity, margin: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF142C49), Color(0xFF17172D), Color(0xFF30234D)])),
+          child: widget.imagePath != null && widget.imagePath!.isNotEmpty
+            ? ClipRRect(borderRadius: BorderRadius.circular(17), child: Image.file(File(widget.imagePath!), width: double.infinity, height: 224, fit: BoxFit.cover))
+            : Stack(children: [
+                Positioned(right: -18, top: -28, child: Container(width: 150, height: 150, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF4D9CFF).withOpacity(0.13)))),
+                Positioned(left: 18, bottom: 15, child: Text('NOVA / ' + widget.tag, style: const TextStyle(fontSize: 10, color: Colors.white54, letterSpacing: 2, fontWeight: FontWeight.w800))),
+                Center(child: Text(widget.tag, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 4, color: Colors.white))),
+              ]),
+        )),
+        Padding(padding: const EdgeInsets.fromLTRB(9, 7, 9, 0), child: Row(children: [
+          AnimatedScale(scale: _liked ? 1.12 : 1, duration: const Duration(milliseconds: 160), curve: Curves.easeOutBack, child: IconButton(tooltip: _liked ? 'Unlike' : 'Like', onPressed: () => setState(() => _liked = !_liked), icon: Icon(_liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: _liked ? const Color(0xFFFF648A) : Colors.white))),
+          IconButton(tooltip: 'Comments', onPressed: _openComments, icon: const Icon(Icons.mode_comment_outlined)),
+          IconButton(tooltip: 'Share', onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sharing will be enabled with the backend.'))), icon: const Icon(Icons.near_me_outlined)),
+          const Spacer(),
+          IconButton(tooltip: _saved ? 'Remove bookmark' : 'Save post', onPressed: () { setState(() => _saved = !_saved); widget.onSaveChanged?.call(_saved); }, icon: Icon(_saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: _saved ? const Color(0xFF79B8FF) : Colors.white)),
+        ])),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text((_liked ? '1' : '0') + ' likes  ·  ' + _comments.length.toString() + ' comments', style: const TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 7), Text(widget.caption, style: const TextStyle(height: 1.45, fontSize: 13)),
+        ])),
+      ]),
     );
   }
+
 }
 
 
@@ -1613,93 +1561,44 @@ class _ProfilePageState extends State<_ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final avatar = _avatarPath;
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 28), children: [
-      Row(children: [
-        Stack(alignment: Alignment.bottomRight, children: [
-          CircleAvatar(
-            radius: 43,
-            backgroundColor: const Color(0xFF49327D),
-            backgroundImage: avatar != null ? FileImage(File(avatar)) : (_avatarUrl != null && _avatarUrl!.isNotEmpty ? NetworkImage(_avatarUrl!) : null) as ImageProvider?,
-            child: avatar == null && (_avatarUrl == null || _avatarUrl!.isEmpty) ? const Icon(Icons.person_rounded, size: 48) : null,
-          ),
-          Material(
-            color: const Color(0xFF8B5CF6),
-            shape: const CircleBorder(),
-            child: InkWell(onTap: _changePhoto, customBorder: const CircleBorder(), child: const Padding(
-              padding: EdgeInsets.all(7), child: Icon(Icons.camera_alt_rounded, size: 15, color: Colors.white),
-            )),
-          ),
-        ]),
-        const SizedBox(width: 20),
-        Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          _ProfileStat(value: widget.posts.length.toString(), label: 'Posts'),
-          _ProfileStat(value: _followers.toString(), label: 'Followers'),
-          _ProfileStat(value: _following.toString(), label: 'Following'),
-        ])),
-      ]),
-      const SizedBox(height: 18),
-      Row(children: [
-        Flexible(child: Text(_name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
-        if (_creatorMode) ...[
-          const SizedBox(width: 7),
-          const Icon(Icons.auto_awesome, size: 16, color: Color(0xFFB69CFF)),
-          const SizedBox(width: 4),
-          const Text('CREATOR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFB69CFF), letterSpacing: 1)),
-        ],
-      ]),
-      if (_verificationRequested) const Padding(
-        padding: EdgeInsets.only(top: 5),
-        child: Row(children: [Icon(Icons.hourglass_top_rounded, size: 14, color: Colors.amber), SizedBox(width: 5), Text('Verification request preview', style: TextStyle(fontSize: 11, color: Colors.amber))]),
-      ),
-      const SizedBox(height: 2),
-      Text(_username, style: const TextStyle(color: Colors.white60)),
-      const SizedBox(height: 8),
-      Text(_bio.isEmpty ? 'No bio yet.' : _bio),
-      const SizedBox(height: 16),
-      Row(children: [
-        Expanded(child: OutlinedButton.icon(onPressed: _editProfile, icon: const Icon(Icons.edit_outlined, size: 17), label: const Text('Edit profile'))),
-        const SizedBox(width: 10),
-        OutlinedButton(onPressed: _openSettings, child: const Icon(Icons.settings_outlined)),
-      ]),
-      const SizedBox(height: 22),
-      const Divider(color: Color(0xFF39304F)),
-      const SizedBox(height: 12),
-      const Row(children: [Icon(Icons.grid_on_rounded, color: Color(0xFFB69CFF)), SizedBox(width: 8), Text('Your posts', style: TextStyle(fontWeight: FontWeight.bold))]),
-      const SizedBox(height: 12),
-      if (widget.posts.isEmpty)
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 18),
-          decoration: BoxDecoration(color: const Color(0xFF151827), borderRadius: BorderRadius.circular(16)),
-          child: const Column(children: [
-            Icon(Icons.photo_library_outlined, size: 38, color: Colors.white54),
-            SizedBox(height: 10),
-            Text('No posts yet', style: TextStyle(fontWeight: FontWeight.bold)),
-            SizedBox(height: 4),
-            Text('Your posts will appear here after you publish.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 12)),
+    final ImageProvider? avatarImage = avatar != null ? FileImage(File(avatar)) : (_avatarUrl != null && _avatarUrl!.isNotEmpty ? NetworkImage(_avatarUrl!) : null) as ImageProvider?;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
+      Container(padding: const EdgeInsets.fromLTRB(18, 20, 18, 18), decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF142C49), Color(0xFF15182B), Color(0xFF241B3D)]), border: Border.all(color: const Color(0xFF29415E))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Stack(alignment: Alignment.bottomRight, children: [
+            Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF9A7BFF)])), child: CircleAvatar(radius: 42, backgroundColor: const Color(0xFF13243B), backgroundImage: avatarImage, child: avatarImage == null ? const Icon(Icons.person_rounded, size: 44) : null)),
+            Material(color: const Color(0xFF4D9CFF), shape: const CircleBorder(), child: InkWell(onTap: _changePhoto, customBorder: const CircleBorder(), child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.camera_alt_rounded, size: 14, color: Colors.white)))),
           ]),
-        )
+          const Spacer(), _ProfileStat(value: widget.posts.length.toString(), label: 'POSTS'), const SizedBox(width: 18), _ProfileStat(value: _followers.toString(), label: 'FOLLOWERS'), const SizedBox(width: 18), _ProfileStat(value: _following.toString(), label: 'FOLLOWING'),
+        ]),
+        const SizedBox(height: 18),
+        Row(children: [Flexible(child: Text(_name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: -0.4))), if (_creatorMode) ...[const SizedBox(width: 7), const Icon(Icons.verified_rounded, size: 17, color: Color(0xFF79B8FF))]]),
+        const SizedBox(height: 3), Text(_username, style: const TextStyle(color: Color(0xFF91B9E5), fontSize: 12, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10), Text(_bio.isEmpty ? 'No bio yet.' : _bio, style: const TextStyle(height: 1.4, color: Colors.white70)),
+        if (_verificationRequested) const Padding(padding: EdgeInsets.only(top: 8), child: Row(children: [Icon(Icons.hourglass_top_rounded, size: 14, color: Colors.amber), SizedBox(width: 5), Text('Verification request preview', style: TextStyle(fontSize: 11, color: Colors.amber))])),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: FilledButton.icon(onPressed: _editProfile, icon: const Icon(Icons.edit_rounded, size: 16), label: const Text('Edit profile'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF367FCB), foregroundColor: Colors.white, minimumSize: const Size(0, 44)))),
+          const SizedBox(width: 9), OutlinedButton(onPressed: _openSettings, style: OutlinedButton.styleFrom(minimumSize: const Size(48, 44), side: const BorderSide(color: Color(0xFF49617F))), child: const Icon(Icons.tune_rounded)),
+        ]),
+      ])),
+      const SizedBox(height: 24),
+      Row(children: [const Expanded(child: Text('Your posts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))), Text(widget.posts.length.toString() + ' ITEMS', style: const TextStyle(fontSize: 9, letterSpacing: 1.2, color: Colors.white54, fontWeight: FontWeight.w800))]),
+      const SizedBox(height: 13),
+      if (widget.posts.isEmpty)
+        Container(padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 18), decoration: BoxDecoration(color: const Color(0xFF101827), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF1D2A3C))), child: const Column(children: [
+          Icon(Icons.grid_on_rounded, size: 34, color: Color(0xFF79B8FF)), SizedBox(height: 12), Text('Your story starts here', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)), SizedBox(height: 5), Text('Share a moment and it will appear on your profile.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 12)),
+        ]))
       else
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: widget.posts.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 4, mainAxisSpacing: 4),
-          itemBuilder: (context, index) {
-            final post = widget.posts[index];
-            final path = post['imagePath'] ?? '';
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: path.isNotEmpty && File(path).existsSync()
-                  ? Image.file(File(path), fit: BoxFit.cover)
-                  : Container(color: const Color(0xFF252039), child: const Icon(Icons.image_outlined, color: Colors.white54)),
-            );
-          },
-        ),
+        GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: widget.posts.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 6, mainAxisSpacing: 6), itemBuilder: (context, index) {
+          final post = widget.posts[index]; final path = post['imagePath'] ?? '';
+          return ClipRRect(borderRadius: BorderRadius.circular(12), child: path.isNotEmpty && File(path).existsSync() ? Image.file(File(path), fit: BoxFit.cover) : Container(color: const Color(0xFF18263A), child: const Icon(Icons.image_outlined, color: Color(0xFF79B8FF))));
+        }),
       if (_profileLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
-      const SizedBox(height: 16),
-      const Text('Profile details and photo sync with your Supabase account. Posts and follower counts are still local preview data.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
+      const SizedBox(height: 16), const Text('Your profile details and avatar sync with your NOVA account.', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.white38)),
     ]);
   }
+
 }
 
 class _ProfileStat extends StatelessWidget {
