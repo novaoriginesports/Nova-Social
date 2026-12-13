@@ -66,7 +66,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
         actions: [
           IconButton(
             tooltip: 'Messages',
-            onPressed: () => _showNotice('Messages'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _ChatsPage())),
             icon: const Icon(Icons.chat_bubble_outline_rounded),
           ),
           IconButton(
@@ -187,6 +187,85 @@ class _SocialHomePageState extends State<SocialHomePage> {
   }
 }
 
+
+
+class _ChatsPage extends StatelessWidget {
+  const _ChatsPage({super.key});
+  static const chats = [
+    {'name':'Aarav Sharma','handle':'@aarav','message':'Hey! Welcome to NOVA 👋','time':'2m','color':'blue'},
+    {'name':'Meera Kapoor','handle':'@meera.k','message':'That photo looks amazing!','time':'18m','color':'pink'},
+    {'name':'Kabir Singh','handle':'@kabir.play','message':'Let’s team up this weekend','time':'1h','color':'purple'},
+    {'name':'Ishita Verma','handle':'@ishita.v','message':'Thanks for sharing ✨','time':'3h','color':'orange'},
+  ];
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w800))),
+    body: ListView(padding: const EdgeInsets.all(14), children: [
+      TextField(decoration: InputDecoration(hintText:'Search messages',prefixIcon:const Icon(Icons.search),filled:true,fillColor:const Color(0xFF151827),border:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:BorderSide.none))),
+      const SizedBox(height:18),
+      const Text('CHATS',style:TextStyle(fontSize:12,letterSpacing:1.5,color:Colors.white54,fontWeight:FontWeight.bold)),
+      const SizedBox(height:8),
+      ...chats.map((chat)=>ListTile(
+        contentPadding:const EdgeInsets.symmetric(vertical:6,horizontal:4),
+        leading:CircleAvatar(radius:25,backgroundColor:const Color(0xFF49327D),child:Text(chat['name']![0],style:const TextStyle(fontWeight:FontWeight.bold))),
+        title:Text(chat['name']!,style:const TextStyle(fontWeight:FontWeight.bold)),
+        subtitle:Text(chat['message']!,maxLines:1,overflow:TextOverflow.ellipsis),
+        trailing:Text(chat['time']!,style:const TextStyle(color:Colors.white54,fontSize:11)),
+        onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>_ChatThreadPage(name:chat['name']!))),
+      )),
+    ]),
+  );
+}
+
+class _ChatThreadPage extends StatefulWidget {
+  const _ChatThreadPage({required this.name});
+  final String name;
+  @override
+  State<_ChatThreadPage> createState()=>_ChatThreadPageState();
+}
+class _ChatThreadPageState extends State<_ChatThreadPage> {
+  final _input=TextEditingController();
+  final List<String> _messages=['Hey! Welcome to NOVA 👋'];
+  @override
+  void dispose(){_input.dispose();super.dispose();}
+  void _send(){
+    final value=_input.text.trim();
+    if(value.isEmpty)return;
+    setState(()=>_messages.add(value));
+    _input.clear();
+  }
+  @override
+  Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:Row(children:[
+      const CircleAvatar(radius:17,backgroundColor:Color(0xFF49327D),child:Icon(Icons.person,size:18)),
+      const SizedBox(width:10),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(widget.name,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+        const Text('NOVA member',style:TextStyle(fontSize:11,color:Colors.white54)),
+      ])),
+    ])),
+    body:Column(children:[
+      Expanded(child:ListView.builder(padding:const EdgeInsets.all(16),itemCount:_messages.length,itemBuilder:(context,index)=>Align(
+        alignment:index.isEven?Alignment.centerLeft:Alignment.centerRight,
+        child:Container(
+          margin:const EdgeInsets.only(bottom:10),
+          padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),
+          constraints:const BoxConstraints(maxWidth:290),
+          decoration:BoxDecoration(color:index.isEven?const Color(0xFF202437):const Color(0xFF6845B5),borderRadius:BorderRadius.circular(17)),
+          child:Text(_messages[index]),
+        ),
+      ))),
+      SafeArea(top:false,child:Padding(
+        padding:const EdgeInsets.fromLTRB(12,8,12,10),
+        child:Row(children:[
+          Expanded(child:TextField(controller:_input,onSubmitted:(_)=>_send(),textInputAction:TextInputAction.send,decoration:InputDecoration(hintText:'Message…',filled:true,fillColor:const Color(0xFF151827),border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide.none),contentPadding:const EdgeInsets.symmetric(horizontal:18,vertical:12)))),
+          const SizedBox(width:8),
+          IconButton.filled(onPressed:_send,icon:const Icon(Icons.send_rounded)),
+        ]),
+      )),
+    ]),
+  );
+}
 
 class _ExplorePage extends StatefulWidget {
   const _ExplorePage({super.key});
