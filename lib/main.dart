@@ -1455,7 +1455,7 @@ class _ProfilePageState extends State<_ProfilePage> {
           ListTile(leading: const Icon(Icons.logout_rounded), title: const Text('Log out'), onTap: () { Navigator.pop(sheetContext); _confirmLogout(); }),
           ListTile(leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent), title: const Text('Delete account', style: TextStyle(color: Colors.redAccent)), subtitle: const Text('Requires secure account verification'), onTap: () { Navigator.pop(sheetContext); _requestDeleteAccount(); }),
           const Divider(color: Color(0xFF39304F)),
-          const ListTile(leading: Icon(Icons.info_outline), title: Text('About NOVA SOCIAL'), subtitle: Text('Your space. Your people. Your story.'))
+          const ListTile(leading: Icon(Icons.info_outline), title: Text('About NOVA SOCIAL'), subtitle: Text('Your space. Your people. Your story.')),
           const Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Text('Settings are local preview preferences. Notifications, two-factor authentication and data controls will take effect after app services are connected.', style: TextStyle(fontSize: 11, color: Colors.white54))),
         ],
       ))),
