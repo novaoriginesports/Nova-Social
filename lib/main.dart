@@ -407,6 +407,7 @@ class _ExplorePageState extends State<_ExplorePage> {
   final TextEditingController _search = TextEditingController();
   String _category = 'For you';
   final Set<String> _following = {};
+  final Set<String> _blocked = {};
   static const List<Map<String, String>> _creators = [
     {'name': 'Aarav Sharma', 'handle': '@aarav', 'bio': 'Gaming • Creator • Good vibes'},
     {'name': 'Meera Kapoor', 'handle': '@meera.k', 'bio': 'Photography & everyday stories'},
@@ -426,7 +427,7 @@ class _ExplorePageState extends State<_ExplorePage> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
-    final matchingCreators = _creators.where((creator) => query.isEmpty || creator.values.any((value) => value.toLowerCase().contains(query))).toList();
+    final matchingCreators = _creators.where((creator) => !_blocked.contains(creator['handle']) && (query.isEmpty || creator.values.any((value) => value.toLowerCase().contains(query)))).toList();
     final hashtags = ['#novasocial', '#gaming', '#photography', '#art', '#music', '#esports', '#creatorlife'];
     final matchingHashtags = hashtags.where((tag) => query.isEmpty || tag.contains(query.startsWith('#') ? query : '#$query')).toList();
     final filtered = _items.where((item) {
@@ -505,6 +506,7 @@ class _ExplorePageState extends State<_ExplorePage> {
                       name: creator['name']!, handle: handle, bio: creator['bio']!,
                       isFollowing: _following.contains(handle),
                       onFollowChanged: (follow) => setState(() { if (follow) { _following.add(handle); } else { _following.remove(handle); } }),
+                      onBlocked: () => setState(() { _blocked.add(handle); _following.remove(handle); }),
                     ))),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(creator['name']!, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -590,10 +592,11 @@ class _ExplorePageState extends State<_ExplorePage> {
 
 
 class _CreatorProfilePage extends StatefulWidget {
-  const _CreatorProfilePage({required this.name, required this.handle, required this.bio, required this.isFollowing, required this.onFollowChanged});
+  const _CreatorProfilePage({required this.name, required this.handle, required this.bio, required this.isFollowing, required this.onFollowChanged, required this.onBlocked});
   final String name, handle, bio;
   final bool isFollowing;
   final ValueChanged<bool> onFollowChanged;
+  final VoidCallback onBlocked;
   @override
   State<_CreatorProfilePage> createState() => _CreatorProfilePageState();
 }
@@ -603,6 +606,31 @@ class _CreatorProfilePageState extends State<_CreatorProfilePage> {
     setState(() => _following = !_following);
     widget.onFollowChanged(_following);
   }
+
+  Future<void> _blockCreator() async {
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Block this account?'),
+      content: Text('You will no longer see ${widget.handle} in Explore suggestions. You can unblock them later when account management is added.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Block'))],
+    ));
+    if (confirmed == true && mounted) {
+      widget.onBlocked();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${widget.handle} blocked in this preview.')));
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _reportCreator() async {
+    const reasons = ['Spam', 'Harassment or bullying', 'Hate speech', 'Violence or dangerous content', 'Scam or impersonation', 'Other'];
+    final reason = await showDialog<String>(context: context, builder: (dialogContext) => SimpleDialog(
+      title: const Text('Report account'),
+      children: reasons.map((value) => SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, value), child: Text(value))).toList(),
+    ));
+    if (reason != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Report noted: $reason. This is a local preview; it has not been sent.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Creator profile')),
@@ -623,6 +651,12 @@ class _CreatorProfilePageState extends State<_CreatorProfilePage> {
       ]),
       const SizedBox(height: 22),
       FilledButton.icon(onPressed: _toggleFollow, icon: Icon(_following ? Icons.check_rounded : Icons.person_add_alt_1_rounded), label: Text(_following ? 'Following' : 'Follow')),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: OutlinedButton.icon(onPressed: _blockCreator, icon: const Icon(Icons.block_rounded, size: 17), label: const Text('Block'))),
+        const SizedBox(width: 10),
+        Expanded(child: OutlinedButton.icon(onPressed: _reportCreator, icon: const Icon(Icons.flag_outlined, size: 17), label: const Text('Report'))),
+      ]),
       const SizedBox(height: 24),
       const Divider(color: Color(0xFF39304F)),
       const SizedBox(height: 12),
