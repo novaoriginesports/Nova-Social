@@ -95,6 +95,30 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    setState(() => _loading = true);
+    try {
+      await _client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: 'io.supabase.flutter://login-callback/',
+      );
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Google sign-in failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _resetPassword() async {
     final email = _email.text.trim();
     if (!email.contains('@')) {
@@ -269,6 +293,27 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
                 if (!_isSignUp) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _loading ? null : _resetPassword, child: const Text('Forgot password?'))),
                 const SizedBox(height: 17),
                 _primaryButton(_isSignUp ? 'Create account' : 'Sign in', _loading ? null : _submit, loading: _loading),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.12))),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('OR CONTINUE WITH', style: TextStyle(color: Colors.white38, fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+                  ),
+                  Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.12))),
+                ]),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: _loading ? null : _signInWithGoogle,
+                  icon: const Icon(Icons.g_mobiledata_rounded, size: 27),
+                  label: const Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w700)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                ),
                 const SizedBox(height: 16),
                 Center(child: Wrap(alignment: WrapAlignment.center, children: [
                   Text(_isSignUp ? 'Already have an account? ' : 'New to NOVA? ', style: const TextStyle(color: _muted, fontSize: 12)),
