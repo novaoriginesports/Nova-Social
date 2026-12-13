@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.onContinue});
@@ -15,6 +16,8 @@ class _AuthScreenState extends State<AuthScreen> {
   final _password = TextEditingController();
   bool _isSignUp = false;
   bool _hidePassword = true;
+  bool _loading = false;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
 
   @override
   void dispose() {
@@ -22,6 +25,70 @@ class _AuthScreenState extends State<AuthScreen> {
     _email.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_auth.currentUser != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onContinue();
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _loading = true);
+    try {
+      if (_isSignUp) {
+        final credential = await _auth.createUserWithEmailAndPassword(
+          email: _email.text.trim(),
+          password: _password.text,
+        );
+        await credential.user?.updateDisplayName(_name.text.trim());
+      } else {
+        await _auth.signInWithEmailAndPassword(
+          email: _email.text.trim(),
+          password: _password.text,
+        );
+      }
+      if (mounted) widget.onContinue();
+    } on FirebaseAuthException catch (e) {
+      String message = e.message ?? 'Authentication failed. Please try again.';
+      if (e.code == 'email-already-in-use') message = 'This email already has an account. Sign in instead.';
+      if (e.code == 'invalid-email') message = 'Please enter a valid email address.';
+      if (e.code == 'weak-password') message = 'Choose a stronger password.';
+      if (e.code == 'user-not-found' || e.code == 'wrong-password' || e.code == 'invalid-credential') message = 'Email or password is incorrect.';
+      if (e.code == 'too-many-requests') message = 'Too many attempts. Please try again later.';
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Something went wrong. Please try again.')),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter your email address first.')),
+      );
+      return;
+    }
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password reset email sent. Check your inbox.')),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Could not send reset email.')),
+      );
+    }
   }
 
   @override
@@ -77,17 +144,21 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 22),
                   FilledButton(
-                    onPressed: () {
-                      if (_formKey.currentState?.validate() ?? false) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Authentication backend is not connected yet. This is a UI preview.')),
-                        );
-                      }
-                    },
+                    onPressed: _loading ? null : _submit,
                     style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 17),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                    child: Text(_isSignUp ? 'Create account' : 'Sign in', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    child: _loading
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(_isSignUp ? 'Create account' : 'Sign in', style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
+                  if (!_isSignUp)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _loading ? null : _resetPassword,
+                        child: const Text('Forgot password?'),
+                      ),
+                    ),
                   const SizedBox(height: 15),
                   TextButton(
                     onPressed: () => setState(() => _isSignUp = !_isSignUp),
@@ -102,7 +173,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Sign-in and account creation require a backend connection.',
+                  const Text('Secure email authentication powered by Firebase.',
                       textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white38)),
                 ],
               ),
