@@ -13,7 +13,7 @@ grant select, insert on public.message_reads to authenticated;
 drop policy if exists "Chat members read message receipts" on public.message_reads;
 create policy "Chat members read message receipts" on public.message_reads
 for select to authenticated
-using (public.is_chat_member(chat_id, (select auth.uid())));
+using (public.is_chat_member(message_reads.chat_id, (select auth.uid())));
 
 drop policy if exists "Recipients mark messages read" on public.message_reads;
 create policy "Recipients mark messages read" on public.message_reads
@@ -23,7 +23,7 @@ with check (
   and public.is_chat_member(chat_id, (select auth.uid()))
   and exists (
     select 1 from public.messages m
-    where m.id = message_id and m.chat_id = chat_id and m.sender_id <> (select auth.uid())
+    where m.id = message_reads.message_id and m.chat_id = message_reads.chat_id and m.sender_id <> (select auth.uid())
   )
 );
 
