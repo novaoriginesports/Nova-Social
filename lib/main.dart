@@ -1340,6 +1340,67 @@ class _ProfilePageState extends State<_ProfilePage> {
     bio.dispose();
   }
 
+  Future<void> _switchAccount() async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Switch account'),
+        children: [
+          SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, 'NOVA Creator'), child: const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(Icons.person)), title: Text('NOVA Creator'), subtitle: Text('@nova_user'))),
+          SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, 'NOVA Guest'), child: const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(Icons.person_outline)), title: Text('NOVA Guest'), subtitle: Text('@nova_guest'))),
+          SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, 'add'), child: const ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.add_circle_outline), title: Text('Add another account'))),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'add') {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add account will be available after authentication is connected.')));
+      return;
+    }
+    setState(() {
+      _name = choice;
+      _username = choice == 'NOVA Guest' ? '@nova_guest' : '@nova_user';
+      _bio = 'Welcome to my NOVA SOCIAL profile ✨';
+      _avatarPath = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Switched to $choice (local preview).')));
+  }
+
+  Future<void> _confirmLogout() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Log out?'),
+        content: const Text('You are using a local preview account. Real sign-out will work after authentication is connected.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Got it')),
+        ],
+      ),
+    );
+    if (confirm == true && mounted) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Logout is a preview action; no account session was ended.')));
+    }
+  }
+
+  Future<void> _requestDeleteAccount() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete account?'),
+        content: const Text('Account deletion is not connected yet. This preview will not delete your account or cloud data.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Understood')),
+        ],
+      ),
+    );
+    if (confirm == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account deletion requires secure backend verification. No data was deleted.')));
+    }
+  }
+
   void _openSettings() {
     showModalBottomSheet<void>(
       context: context,
@@ -1388,6 +1449,11 @@ class _ProfilePageState extends State<_ProfilePage> {
           const ListTile(title: Text('App preferences', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('Control media and data usage.')),
           SwitchListTile(secondary: const Icon(Icons.play_circle_outline), title: const Text('Autoplay videos'), value: _autoplayVideos, onChanged: (value) { setState(() => _autoplayVideos = value); updateSheet(() {}); }),
           SwitchListTile(secondary: const Icon(Icons.data_saver_off), title: const Text('Data saver'), subtitle: const Text('Reduce media data usage (preview setting).'), value: _dataSaver, onChanged: (value) { setState(() => _dataSaver = value); updateSheet(() {}); }),
+          const Divider(color: Color(0xFF39304F)),
+          const ListTile(title: Text('Account management', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('Manage your NOVA SOCIAL account.')),
+          ListTile(leading: const Icon(Icons.switch_account_outlined), title: const Text('Switch account'), subtitle: const Text('Change the active preview profile'), onTap: () { Navigator.pop(sheetContext); _switchAccount(); }),
+          ListTile(leading: const Icon(Icons.logout_rounded), title: const Text('Log out'), onTap: () { Navigator.pop(sheetContext); _confirmLogout(); }),
+          ListTile(leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent), title: const Text('Delete account', style: TextStyle(color: Colors.redAccent)), subtitle: const Text('Requires secure account verification'), onTap: () { Navigator.pop(sheetContext); _requestDeleteAccount(); }),
           const Divider(color: Color(0xFF39304F)),
           const ListTile(leading: Icon(Icons.info_outline), title: Text('About NOVA SOCIAL'), subtitle: Text('Your space. Your people. Your story.'))
           const Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Text('Settings are local preview preferences. Notifications, two-factor authentication and data controls will take effect after app services are connected.', style: TextStyle(fontSize: 11, color: Colors.white54))),
