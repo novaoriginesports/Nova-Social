@@ -55,6 +55,17 @@ m = m.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/andro
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />''', 1)
 m = re.sub(r'android:label="[^"]+"', 'android:label="NOVA SOCIAL AI"', m, count=1)
+
+# Register the Supabase OAuth callback so Google sign-in returns to the app.
+if "io.supabase.flutter" not in m:
+    callback = """            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="io.supabase.flutter" android:host="login-callback" />
+            </intent-filter>
+"""
+    m = m.replace("        </activity>", callback + "        </activity>", 1)
 manifest.write_text(m)
 
 # flutter create generates a sample test that imports a placeholder app.
