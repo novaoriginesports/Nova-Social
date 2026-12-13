@@ -215,12 +215,13 @@ class _NotificationsPage extends StatefulWidget {
   State<_NotificationsPage> createState() => _NotificationsPageState();
 }
 class _NotificationsPageState extends State<_NotificationsPage> {
+  String _filter = 'All';
   final List<Map<String, dynamic>> _items = [
-    {'name':'Meera Kapoor','action':'liked your post.','time':'2 min ago','icon':Icons.favorite_rounded,'color':Colors.pinkAccent,'read':false},
-    {'name':'Aarav Sharma','action':'started following you.','time':'18 min ago','icon':Icons.person_add_alt_1_rounded,'color':Color(0xFF9B72F2),'read':false},
-    {'name':'Kabir Singh','action':'commented: “This is awesome!”','time':'1 hour ago','icon':Icons.chat_bubble_rounded,'color':Color(0xFF55A7E8),'read':false},
-    {'name':'Ishita Verma','action':'mentioned you in a comment.','time':'3 hours ago','icon':Icons.alternate_email_rounded,'color':Color(0xFFEFAD55),'read':true},
-    {'name':'Dev Malhotra','action':'liked your reel.','time':'Yesterday','icon':Icons.play_circle_fill_rounded,'color':Colors.pinkAccent,'read':true},
+    {'name':'Meera Kapoor','action':'liked your post.','time':'2 min ago','type':'Likes','icon':Icons.favorite_rounded,'color':Colors.pinkAccent,'read':false},
+    {'name':'Aarav Sharma','action':'started following you.','time':'18 min ago','type':'Follows','icon':Icons.person_add_alt_1_rounded,'color':Color(0xFF9B72F2),'read':false},
+    {'name':'Kabir Singh','action':'commented: “This is awesome!”','time':'1 hour ago','type':'Comments','icon':Icons.chat_bubble_rounded,'color':Color(0xFF55A7E8),'read':false},
+    {'name':'Ishita Verma','action':'mentioned you in a comment.','time':'3 hours ago','type':'Comments','icon':Icons.alternate_email_rounded,'color':Color(0xFFEFAD55),'read':true},
+    {'name':'Dev Malhotra','action':'liked your reel.','time':'Yesterday','type':'Likes','icon':Icons.play_circle_fill_rounded,'color':Colors.pinkAccent,'read':true},
   ];
   void _markAllRead() => setState(() {
     for (final item in _items) { item['read'] = true; }
@@ -228,10 +229,14 @@ class _NotificationsPageState extends State<_NotificationsPage> {
   @override
   Widget build(BuildContext context) {
     final unread = _items.where((item) => item['read'] == false).length;
+    final visibleItems = _filter == 'All' ? _items : _items.where((item) => item['type'] == _filter).toList();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [TextButton(onPressed: unread == 0 ? null : _markAllRead, child: const Text('Mark all read'))],
+        actions: [
+          IconButton(tooltip: 'Clear notifications', onPressed: _items.isEmpty ? null : () => setState(_items.clear), icon: const Icon(Icons.delete_outline_rounded)),
+          TextButton(onPressed: unread == 0 ? null : _markAllRead, child: const Text('Mark all read')),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
@@ -244,8 +249,16 @@ class _NotificationsPageState extends State<_NotificationsPage> {
               child: Text('$unread new', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
             ),
           ]),
-          const SizedBox(height: 10),
-          ..._items.asMap().entries.map((entry) {
+          const SizedBox(height: 14),
+          SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: ['All', 'Likes', 'Follows', 'Comments'].map((filter) => Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(label: Text(filter), selected: _filter == filter,
+              onSelected: (_) => setState(() => _filter = filter),
+              selectedColor: const Color(0xFF7650C8), backgroundColor: const Color(0xFF151827)),
+          )).toList())),
+          const SizedBox(height: 12),
+          if (visibleItems.isEmpty) const Padding(padding: EdgeInsets.only(top: 50), child: Center(child: Text('No notifications in this filter.'))),
+          ...visibleItems.asMap().entries.map((entry) {
             final item = entry.value;
             return InkWell(
               borderRadius: BorderRadius.circular(15),
