@@ -1295,6 +1295,12 @@ class _ProfilePageState extends State<_ProfilePage> {
   bool _privateAccount = false;
   bool _showActivity = true;
   bool _allowMentions = true;
+  bool _pushLikes = true;
+  bool _pushComments = true;
+  bool _pushFollows = true;
+  bool _twoFactorPreview = false;
+  bool _autoplayVideos = true;
+  bool _dataSaver = false;
   final ImagePicker _picker = ImagePicker();
 
   Future<void> _changePhoto() async {
@@ -1371,8 +1377,20 @@ class _ProfilePageState extends State<_ProfilePage> {
             onChanged: (value) { setState(() => _allowMentions = value); updateSheet(() {}); },
           ),
           const Divider(color: Color(0xFF39304F)),
-          const ListTile(leading: Icon(Icons.info_outline), title: Text('About NOVA SOCIAL'), subtitle: Text('Your space. Your people. Your story.')),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Text('These privacy controls are local preview settings. They do not restrict real accounts until backend rules are connected.', style: TextStyle(fontSize: 11, color: Colors.white54))),
+          const ListTile(title: Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('Choose which alerts you want to preview.')),
+          SwitchListTile(secondary: const Icon(Icons.favorite_outline), title: const Text('Likes'), value: _pushLikes, onChanged: (value) { setState(() => _pushLikes = value); updateSheet(() {}); }),
+          SwitchListTile(secondary: const Icon(Icons.mode_comment_outlined), title: const Text('Comments'), value: _pushComments, onChanged: (value) { setState(() => _pushComments = value); updateSheet(() {}); }),
+          SwitchListTile(secondary: const Icon(Icons.person_add_alt), title: const Text('New followers'), value: _pushFollows, onChanged: (value) { setState(() => _pushFollows = value); updateSheet(() {}); }),
+          const Divider(color: Color(0xFF39304F)),
+          const ListTile(title: Text('Security', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('Account protection options.')),
+          SwitchListTile(secondary: const Icon(Icons.verified_user_outlined), title: const Text('Two-factor authentication'), subtitle: const Text('Preview only; no verification is configured.'), value: _twoFactorPreview, onChanged: (value) { setState(() => _twoFactorPreview = value); updateSheet(() {}); }),
+          const Divider(color: Color(0xFF39304F)),
+          const ListTile(title: Text('App preferences', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('Control media and data usage.')),
+          SwitchListTile(secondary: const Icon(Icons.play_circle_outline), title: const Text('Autoplay videos'), value: _autoplayVideos, onChanged: (value) { setState(() => _autoplayVideos = value); updateSheet(() {}); }),
+          SwitchListTile(secondary: const Icon(Icons.data_saver_off), title: const Text('Data saver'), subtitle: const Text('Reduce media data usage (preview setting).'), value: _dataSaver, onChanged: (value) { setState(() => _dataSaver = value); updateSheet(() {}); }),
+          const Divider(color: Color(0xFF39304F)),
+          const ListTile(leading: Icon(Icons.info_outline), title: Text('About NOVA SOCIAL'), subtitle: Text('Your space. Your people. Your story.'))
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Text('Settings are local preview preferences. Notifications, two-factor authentication and data controls will take effect after app services are connected.', style: TextStyle(fontSize: 11, color: Colors.white54))),
         ],
       ))),
     );
