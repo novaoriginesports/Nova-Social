@@ -98,6 +98,25 @@ class ChatService {
     );
   }
 
+  Stream<List<Map<String, dynamic>>> watchReadReceipts(String chatId) {
+    return _client
+        .from('message_reads')
+        .stream(primaryKey: ['message_id', 'user_id'])
+        .eq('chat_id', chatId);
+  }
+
+  Future<void> markRead({
+    required String messageId,
+    required String chatId,
+  }) async {
+    final uid = currentUid;
+    await _client.from('message_reads').insert({
+      'message_id': messageId,
+      'chat_id': chatId,
+      'user_id': uid,
+    });
+  }
+
   Future<void> _sendMessage({
     required String chatId,
     required String body,
