@@ -206,6 +206,44 @@ class _SocialHomePageState extends State<SocialHomePage> {
             Text('Your universe.', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.8)),
             SizedBox(height: 4), Text('Posts from real NOVA members.', style: TextStyle(fontSize: 12, color: Colors.white54)),
           ])),
+          SizedBox(
+            height: 104,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                GestureDetector(
+                  onTap: _addStory,
+                  child: SizedBox(width: 76, child: Column(children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF9A7BFF)])),
+                      child: const CircleAvatar(radius: 27, backgroundColor: Color(0xFF101827), child: Icon(Icons.add_rounded, size: 27)),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text('Your story', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                  ])),
+                ),
+                ..._stories.asMap().entries.map((entry) {
+                  final story = entry.value;
+                  final profile = Map<String, dynamic>.from(story['profile'] as Map? ?? {});
+                  final username = (profile['username'] ?? 'nova').toString();
+                  return GestureDetector(
+                    onTap: () => _openStory(entry.key),
+                    child: SizedBox(width: 76, child: Column(children: [
+                      Container(
+                        padding: const EdgeInsets.all(2.5),
+                        decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFFFF5C8A), Color(0xFF9A7BFF), Color(0xFF4D9CFF)])),
+                        child: CircleAvatar(radius: 27, backgroundColor: const Color(0xFF101827), backgroundImage: profile['avatar_url'] == null ? null : NetworkImage(profile['avatar_url'].toString()), child: profile['avatar_url'] == null ? Text(username[0].toUpperCase()) : null),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(username, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10)),
+                    ])),
+                  );
+                }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           if (_posts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 70), child: Column(children: [
             Icon(Icons.dynamic_feed_rounded, size: 48, color: Colors.white38),
             SizedBox(height: 12), Text('No posts yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
