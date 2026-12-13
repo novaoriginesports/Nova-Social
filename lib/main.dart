@@ -896,6 +896,19 @@ class _PostCardState extends State<_PostCard> {
     controller.dispose();
   }
 
+  void _openPostDetail() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _PostDetailPage(
+      username: widget.username,
+      caption: widget.caption,
+      tag: widget.tag,
+      imagePath: widget.imagePath,
+      initialComments: List<String>.from(_comments),
+      initiallyLiked: _liked,
+      onCommentsChanged: (comments) { if (mounted) setState(() { _comments..clear()..addAll(comments); }); },
+      onLikeChanged: (liked) { if (mounted) setState(() => _liked = liked); },
+    )));
+  }
+
   void _submitComment(TextEditingController controller, BuildContext sheetContext) {
     final value = controller.text.trim();
     if (value.isEmpty) return;
@@ -921,21 +934,24 @@ class _PostCardState extends State<_PostCard> {
             subtitle: const Text('NOVA SOCIAL'),
             trailing: const Icon(Icons.more_horiz_rounded),
           ),
-          Container(
-            height: 190,
-            width: double.infinity,
-            margin: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF34245E), Color(0xFF151827), Color(0xFF5B2858)],
+          GestureDetector(
+            onTap: _openPostDetail,
+            child: Container(
+              height: 190,
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF34245E), Color(0xFF151827), Color(0xFF5B2858)],
+                ),
               ),
+              child: widget.imagePath != null && widget.imagePath!.isNotEmpty
+                  ? ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(widget.imagePath!), width: double.infinity, height: 190, fit: BoxFit.cover))
+                  : Center(child: Text(widget.tag, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 3))),
             ),
-            child: widget.imagePath != null && widget.imagePath!.isNotEmpty
-                ? ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(widget.imagePath!), width: double.infinity, height: 190, fit: BoxFit.cover))
-                : Center(child: Text(widget.tag, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 3))),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -985,6 +1001,64 @@ class _PostCardState extends State<_PostCard> {
   }
 }
 
+
+class _PostDetailPage extends StatefulWidget {
+  const _PostDetailPage({required this.username, required this.caption, required this.tag, required this.imagePath, required this.initialComments, required this.initiallyLiked, required this.onCommentsChanged, required this.onLikeChanged});
+  final String username, caption, tag;
+  final String? imagePath;
+  final List<String> initialComments;
+  final bool initiallyLiked;
+  final ValueChanged<List<String>> onCommentsChanged;
+  final ValueChanged<bool> onLikeChanged;
+  @override
+  State<_PostDetailPage> createState() => _PostDetailPageState();
+}
+class _PostDetailPageState extends State<_PostDetailPage> {
+  late final List<String> _comments = List<String>.from(widget.initialComments);
+  late bool _liked = widget.initiallyLiked;
+  final TextEditingController _comment = TextEditingController();
+  @override
+  void dispose() { _comment.dispose(); super.dispose(); }
+  void _sendComment() {
+    final value = _comment.text.trim();
+    if (value.isEmpty) return;
+    setState(() => _comments.add(value));
+    widget.onCommentsChanged(List<String>.from(_comments));
+    _comment.clear();
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Post')),
+    body: Column(children: [
+      Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
+        ListTile(contentPadding: EdgeInsets.zero, leading: const CircleAvatar(backgroundColor: Color(0xFF49327D), child: Icon(Icons.person)), title: Text(widget.username, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: const Text('NOVA SOCIAL')),
+        const SizedBox(height: 8),
+        ClipRRect(borderRadius: BorderRadius.circular(16), child: widget.imagePath != null && widget.imagePath!.isNotEmpty
+          ? Image.file(File(widget.imagePath!), height: 300, width: double.infinity, fit: BoxFit.cover)
+          : Container(height: 220, decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF34245E), Color(0xFF5B2858)])), child: Center(child: Text(widget.tag, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 3))))),
+        Row(children: [
+          IconButton(onPressed: () { setState(() => _liked = !_liked); widget.onLikeChanged(_liked); }, icon: Icon(_liked ? Icons.favorite : Icons.favorite_border, color: _liked ? Colors.pinkAccent : null)),
+          Text(_liked ? '1 like' : '0 likes'),
+          const SizedBox(width: 18),
+          const Icon(Icons.mode_comment_outlined, size: 19),
+          const SizedBox(width: 6),
+          Text('${_comments.length} comments'),
+        ]),
+        Text(widget.caption, style: const TextStyle(height: 1.5)),
+        const SizedBox(height: 20),
+        const Text('Comments', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        if (_comments.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Text('No comments yet. Be the first!', style: TextStyle(color: Colors.white60))),
+        ..._comments.map((comment) => ListTile(contentPadding: EdgeInsets.zero, leading: const CircleAvatar(radius: 16, child: Icon(Icons.person, size: 17)), title: const Text('You', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)), subtitle: Text(comment))),
+      ])),
+      SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 10), child: Row(children: [
+        Expanded(child: TextField(controller: _comment, textInputAction: TextInputAction.send, onSubmitted: (_) => _sendComment(), decoration: InputDecoration(hintText: 'Add a comment…', filled: true, fillColor: const Color(0xFF151827), border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none), contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 12)))),
+        const SizedBox(width: 8),
+        IconButton.filled(onPressed: _sendComment, icon: const Icon(Icons.send_rounded)),
+      ]))),
+    ]),
+  );
+}
 
 class _ReelsPage extends StatefulWidget {
   const _ReelsPage({super.key});
