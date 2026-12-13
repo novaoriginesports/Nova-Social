@@ -129,7 +129,7 @@ class _ChatInboxPageState extends State<ChatInboxPage> {
         title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w900)),
         actions: [
           IconButton(onPressed: _startingChat ? null : _startNewChat, tooltip: 'New message',
-            icon: _startingChat ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.edit_square_rounded)),
+            icon: _startingChat ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.edit_outlined)),
         ],
       ),
       body: RefreshIndicator(
