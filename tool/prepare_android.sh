@@ -56,6 +56,10 @@ m = m.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/andro
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />''', 1)
 m = re.sub(r'android:label="[^"]+"', 'android:label="NOVA SOCIAL AI"', m, count=1)
 manifest.write_text(m)
+\n# flutter create generates a sample test that imports a placeholder app.
+# This repository has no maintained tests yet, so remove that template to
+# avoid analyzing/running an unrelated generated test.
+Path("test/widget_test.dart").unlink(missing_ok=True)
 
 # Verify the Firebase config targets the same application ID.
 import json
