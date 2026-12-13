@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'screens/auth_screen.dart';
 import 'services/user_profile_service.dart';
+import 'services/fcm_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1495,8 +1496,23 @@ class _ProfilePageState extends State<_ProfilePage> {
       ),
     );
     if (confirm == true && mounted) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You have been signed out. Sign in again to continue.')));
+      try {
+        await FcmService.instance.unregisterCurrentDevice();
+        await Supabase.instance.client.auth.signOut();
+        if (!mounted) return;
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => AuthScreen(
+            onContinue: () => Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => SocialHomePage(isDark: widget.isDark, onToggleTheme: widget.onToggleTheme)),
+            ),
+          )),
+          (route) => false,
+        );
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sign out failed: $error')));
+        }
+      }
     }
   }
 
