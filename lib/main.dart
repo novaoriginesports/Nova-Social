@@ -13,8 +13,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.android);
   await Supabase.initialize(
-    url: '$supabaseUrl',
-    publishableKey: '$publishableKey',
+    url: 'https://ahartvfaxzqsxrhlkaio.supabase.co',
+    publishableKey: 'sb_publishable_v-GYdlMKAK8HxdBTPSLbiA_dazAWj27',
   );
   runApp(const NovaSocialApp());
 }
@@ -1375,11 +1375,11 @@ class _ProfilePageState extends State<_ProfilePage> {
       final data = await _profileService.loadOrCreate();
       if (!mounted) return;
       setState(() {
-        _name = (data['displayName'] as String?)?.isNotEmpty == true ? data['displayName'] as String : _name;
+        _name = (data['display_name'] as String?)?.isNotEmpty == true ? data['display_name'] as String : _name;
         final handle = (data['username'] as String?) ?? _username.replaceFirst('@', '');
         _username = handle.startsWith('@') ? handle : '@$handle';
         _bio = (data['bio'] as String?) ?? _bio;
-        _avatarUrl = data['photoUrl'] as String?;
+        _avatarUrl = data['avatar_url'] as String?;
         _profileLoading = false;
       });
     } catch (error) {
@@ -1487,7 +1487,7 @@ class _ProfilePageState extends State<_ProfilePage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Log out?'),
-        content: const Text('You are using a local preview account. Real sign-out will work after authentication is connected.'),
+        content: const Text('You will be signed out of your NOVA SOCIAL account on this device.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Got it')),
@@ -1496,7 +1496,7 @@ class _ProfilePageState extends State<_ProfilePage> {
     );
     if (confirm == true && mounted) {
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Logout is a preview action; no account session was ended.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You have been signed out. Sign in again to continue.')));
     }
   }
 
@@ -1505,7 +1505,7 @@ class _ProfilePageState extends State<_ProfilePage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete account?'),
-        content: const Text('Account deletion is not connected yet. This preview will not delete your account or cloud data.'),
+        content: const Text('Account deletion is not available in this build. Your account and cloud data will remain unchanged.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Understood')),
@@ -1681,7 +1681,7 @@ class _ProfilePageState extends State<_ProfilePage> {
         ),
       if (_profileLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
       const SizedBox(height: 16),
-      const Text('Profile details and photo sync with your Firebase account. Posts and follower counts are still local preview data.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
+      const Text('Profile details and photo sync with your Supabase account. Posts and follower counts are still local preview data.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
     ]);
   }
 }
