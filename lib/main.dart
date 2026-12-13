@@ -1617,6 +1617,117 @@ class _ProfileStat extends StatelessWidget {
   ]);
 }
 
+
+class _CloudPostCard extends StatefulWidget {
+  const _CloudPostCard({required this.post, required this.service, required this.onRefresh});
+  final Map<String, dynamic> post;
+  final SocialPostService service;
+  final Future<void> Function() onRefresh;
+  @override
+  State<_CloudPostCard> createState() => _CloudPostCardState();
+}
+
+class _CloudPostCardState extends State<_CloudPostCard> {
+  late bool _liked = widget.post['liked_by_me'] == true;
+  late int _likes = (widget.post['like_count'] as num?)?.toInt() ?? 0;
+  late int _comments = (widget.post['comment_count'] as num?)?.toInt() ?? 0;
+  bool _busy = false;
+
+  Future<void> _toggleLike() async {
+    if (_busy) return;
+    setState(() { _busy = true; });
+    try {
+      final next = await widget.service.toggleLike(widget.post['id'].toString(), _liked);
+      if (!mounted) return;
+      setState(() { _liked = next; _likes += next ? 1 : -1; });
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Like failed: $error')));
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _commentsSheet() async {
+    final controller = TextEditingController();
+    List<Map<String, dynamic>> rows = [];
+    var loading = true;
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF101827),
+      builder: (sheetContext) => StatefulBuilder(builder: (context, update) {
+        Future<void> load() async {
+          try { final data = await widget.service.loadComments(widget.post['id'].toString()); rows = data; }
+          catch (error) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Comments failed: $error'))); }
+          if (context.mounted) update(() => loading = false);
+        }
+        if (loading) { WidgetsBinding.instance.addPostFrameCallback((_) => load()); }
+        return SafeArea(child: Padding(
+          padding: EdgeInsets.only(left: 16, right: 16, top: 18, bottom: MediaQuery.of(context).viewInsets.bottom + 12),
+          child: SizedBox(height: MediaQuery.of(context).size.height * .62, child: Column(children: [
+            const Text('Comments', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 12),
+            Expanded(child: loading ? const Center(child: CircularProgressIndicator()) : rows.isEmpty
+              ? const Center(child: Text('No comments yet. Start the conversation.'))
+              : ListView(children: rows.map((row) {
+                final profile = row['profiles'] as Map<String, dynamic>? ?? {};
+                final name = (profile['display_name'] ?? profile['username'] ?? 'NOVA member').toString();
+                return ListTile(leading: const CircleAvatar(child: Icon(Icons.person)), title: Text(name), subtitle: Text(row['body']?.toString() ?? ''));
+              }).toList())),
+            Row(children: [
+              Expanded(child: TextField(controller: controller, decoration: const InputDecoration(hintText: 'Write a comment…'))),
+              IconButton.filled(onPressed: () async {
+                final text = controller.text.trim(); if (text.isEmpty) return;
+                try {
+                  await widget.service.addComment(widget.post['id'].toString(), text);
+                  controller.clear();
+                  final data = await widget.service.loadComments(widget.post['id'].toString());
+                  update(() { rows = data; loading = false; });
+                  if (mounted) setState(() => _comments = data.length);
+                } catch (error) {
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Comment failed: $error')));
+                }
+              }, icon: const Icon(Icons.send_rounded)),
+            ]),
+          ])),
+        ));
+      }),
+    );
+    controller.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = widget.post['profiles'] as Map<String, dynamic>? ?? {};
+    final username = (profile['username'] ?? profile['display_name'] ?? 'NOVA member').toString();
+    final caption = widget.post['caption']?.toString() ?? '';
+    final mediaUrl = widget.post['media_url']?.toString() ?? '';
+    final avatar = profile['avatar_url']?.toString() ?? '';
+    return Container(
+      decoration: BoxDecoration(color: const Color(0xFF101827), borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFF1D2A3C))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ListTile(
+          leading: CircleAvatar(backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null, child: avatar.isEmpty ? const Icon(Icons.person) : null),
+          title: Text(username, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+          subtitle: const Text('NOVA MEMBER', style: TextStyle(fontSize: 9, letterSpacing: 1, color: Colors.white54)),
+          trailing: const Icon(Icons.more_horiz_rounded),
+        ),
+        if (mediaUrl.isNotEmpty)
+          ClipRRect(borderRadius: BorderRadius.circular(14), child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Image.network(mediaUrl, width: double.infinity, height: 240, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(height: 180, color: const Color(0xFF17283E), child: const Center(child: Icon(Icons.broken_image_outlined)))),
+          )),
+        Padding(padding: const EdgeInsets.fromLTRB(8, 5, 8, 0), child: Row(children: [
+          IconButton(onPressed: _toggleLike, icon: Icon(_liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: _liked ? Colors.pinkAccent : Colors.white)),
+          Text('$_likes', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          IconButton(onPressed: _commentsSheet, icon: const Icon(Icons.mode_comment_outlined)),
+          Text('$_comments', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          const Spacer(),
+          IconButton(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Share link is not configured yet.'))), icon: const Icon(Icons.share_outlined)),
+        ])),
+        if (caption.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text(caption, style: const TextStyle(height: 1.4, fontSize: 13))),
+      ]),
+    );
+  }
+}
+
 class _PlaceholderPage extends StatelessWidget {
   const _PlaceholderPage({required this.title, required this.icon, required this.subtitle});
   final String title;
