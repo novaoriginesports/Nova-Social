@@ -10,6 +10,7 @@ import 'screens/auth_screen.dart';
 import 'services/user_profile_service.dart';
 import 'services/fcm_service.dart';
 import 'services/social_post_service.dart';
+import 'services/social_discovery_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -454,190 +455,236 @@ class _ExplorePage extends StatefulWidget {
   @override
   State<_ExplorePage> createState() => _ExplorePageState();
 }
+
 class _ExplorePageState extends State<_ExplorePage> {
   final TextEditingController _search = TextEditingController();
-  String _category = 'For you';
-  final Set<String> _following = {};
-  final Set<String> _blocked = {};
-  static const List<Map<String, String>> _creators = [
-    {'name': 'Aarav Sharma', 'handle': '@aarav', 'bio': 'Gaming • Creator • Good vibes'},
-    {'name': 'Meera Kapoor', 'handle': '@meera.k', 'bio': 'Photography & everyday stories'},
-    {'name': 'Kabir Singh', 'handle': '@kabir.play', 'bio': 'Esports player | Streamer'},
-    {'name': 'Ishita Verma', 'handle': '@ishita.v', 'bio': 'Art, design and lifestyle'},
-  ];
-  static const List<Map<String, String>> _items = [
-    {'title': 'Creative studio', 'creator': '@nova.creators', 'category': 'Art', 'tag': 'CREATE', 'colors': 'purple'},
-    {'title': 'Street moments', 'creator': '@urban.frames', 'category': 'Photography', 'tag': 'FRAME', 'colors': 'pink'},
-    {'title': 'Gaming zone', 'creator': '@nova.esports', 'category': 'Gaming', 'tag': 'PLAY', 'colors': 'blue'},
-    {'title': 'Daily inspiration', 'creator': '@mindful.days', 'category': 'Lifestyle', 'tag': 'INSPIRE', 'colors': 'orange'},
-    {'title': 'Music corner', 'creator': '@soundwave', 'category': 'Music', 'tag': 'SOUND', 'colors': 'purple'},
-    {'title': 'Design lab', 'creator': '@pixel.lab', 'category': 'Art', 'tag': 'DESIGN', 'colors': 'blue'},
-  ];
+  final SocialDiscoveryService _service = SocialDiscoveryService();
+  List<Map<String, dynamic>> _people = [];
+  bool _loading = true;
+  String? _error;
+  final Set<String> _busyIds = {};
+
   @override
-  void dispose() { _search.dispose(); super.dispose(); }
+  void initState() {
+    super.initState();
+    _loadPeople();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadPeople() async {
+    try {
+      final people = await _service.loadPeople();
+      if (!mounted) return;
+      setState(() {
+        _people = people;
+        _loading = false;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  Future<void> _toggleFollow(Map<String, dynamic> person) async {
+    final id = person['id'] as String;
+    if (_busyIds.contains(id)) return;
+    final wasFollowing = person['is_following'] == true;
+    setState(() => _busyIds.add(id));
+    try {
+      await _service.setFollowing(id, !wasFollowing);
+      if (!mounted) return;
+      setState(() {
+        final index = _people.indexWhere((item) => item['id'] == id);
+        if (index >= 0) {
+          _people[index]['is_following'] = !wasFollowing;
+          final count = (_people[index]['follower_count'] as int?) ?? 0;
+          _people[index]['follower_count'] = count + (wasFollowing ? -1 : 1);
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Follow update failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(id));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
-    final matchingCreators = _creators.where((creator) => !_blocked.contains(creator['handle']) && (query.isEmpty || creator.values.any((value) => value.toLowerCase().contains(query)))).toList();
-    final hashtags = ['#novasocial', '#gaming', '#photography', '#art', '#music', '#esports', '#creatorlife'];
-    final matchingHashtags = hashtags.where((tag) => query.isEmpty || tag.contains(query.startsWith('#') ? query : '#$query')).toList();
-    final filtered = _items.where((item) {
-      final matchesCategory = _category == 'For you' || item['category'] == _category;
-      final matchesQuery = query.isEmpty || item.values.any((value) => value.toLowerCase().contains(query)) || hashtags.any((tag) => tag.contains(query.startsWith('#') ? query : '#$query')) && item['category']!.toLowerCase().contains(query.replaceFirst('#', ''));
-      return matchesCategory && matchesQuery;
+    final people = _people.where((person) {
+      final username = (person['username'] ?? '').toString().toLowerCase();
+      final name = (person['display_name'] ?? '').toString().toLowerCase();
+      final bio = (person['bio'] ?? '').toString().toLowerCase();
+      return query.isEmpty || username.contains(query) || name.contains(query) || bio.contains(query);
     }).toList();
-    return CustomScrollView(slivers: [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
-        sliver: SliverToBoxAdapter(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Explore', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 5),
-            const Text('Discover creators, communities and fresh ideas.', style: TextStyle(color: Colors.white60)),
-            const SizedBox(height: 18),
-            TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: 'Search creators, topics…',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _search.text.isEmpty ? null : IconButton(
-                  onPressed: () { _search.clear(); setState(() {}); },
-                  icon: const Icon(Icons.close_rounded),
-                ),
-                filled: true, fillColor: const Color(0xFF151827),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+
+    return RefreshIndicator(
+      onRefresh: _loadPeople,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+        children: [
+          const Text('Explore', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 5),
+          const Text('Discover real NOVA members and creators.',
+              style: TextStyle(color: Colors.white60)),
+          const SizedBox(height: 18),
+          TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search username, name or bio…',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        _search.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+              filled: true,
+              fillColor: const Color(0xFF151827),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
               ),
             ),
-            const SizedBox(height: 14),
-            SizedBox(height: 42, child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: ['For you', 'Art', 'Photography', 'Gaming', 'Lifestyle', 'Music'].map((category) => Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(category), selected: _category == category,
-                  onSelected: (_) => setState(() => _category = category),
-                  selectedColor: const Color(0xFF7650C8), backgroundColor: const Color(0xFF151827),
-                ),
-              )).toList(),
-            )),
-            const SizedBox(height: 12),
-            const Text('Trending hashtags', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 6, children: matchingHashtags.map((tag) => ActionChip(
-              label: Text(tag),
-              onPressed: () { _search.text = tag; _search.selection = TextSelection.collapsed(offset: _search.text.length); setState(() {}); },
-              backgroundColor: const Color(0xFF29213E),
-              side: BorderSide.none,
-              labelStyle: const TextStyle(color: Color(0xFFD5C4FF), fontSize: 12),
-            )).toList()),
-            const SizedBox(height: 12),
-          ],
-        )),
-      ),
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Suggested creators', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            ...matchingCreators.map((creator) {
-              final handle = creator['handle']!;
-              final isFollowing = _following.contains(handle);
+          ),
+          const SizedBox(height: 20),
+          const Text('People to discover',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 70),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 42),
+              child: Column(
+                children: [
+                  const Icon(Icons.cloud_off_rounded, size: 42, color: Colors.white54),
+                  const SizedBox(height: 10),
+                  const Text('Could not load creators.'),
+                  const SizedBox(height: 6),
+                  Text(_error!, textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _loadPeople,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Try again'),
+                  ),
+                ],
+              ),
+            )
+          else if (people.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 60),
+              child: Column(
+                children: [
+                  const Icon(Icons.people_outline_rounded, size: 46, color: Colors.white38),
+                  const SizedBox(height: 12),
+                  Text(query.isEmpty ? 'No other NOVA members yet' : 'No matching creators'),
+                  const SizedBox(height: 5),
+                  const Text('New members will appear here when they create a profile.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white54, fontSize: 12)),
+                ],
+              ),
+            )
+          else
+            ...people.map((person) {
+              final id = person['id'] as String;
+              final username = (person['username'] ?? 'nova_creator').toString();
+              final name = (person['display_name'] ?? username).toString();
+              final bio = (person['bio'] ?? '').toString();
+              final avatar = person['avatar_url']?.toString();
+              final following = person['is_following'] == true;
+              final busy = _busyIds.contains(id);
+              final followers = (person['follower_count'] as int?) ?? 0;
               return Container(
-                margin: const EdgeInsets.only(bottom: 9),
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(color: const Color(0xFF151827), borderRadius: BorderRadius.circular(15)),
-                child: Row(children: [
-                  CircleAvatar(radius: 23, backgroundColor: const Color(0xFF49327D), child: Text(creator['name']![0], style: const TextStyle(fontWeight: FontWeight.bold))),
-                  const SizedBox(width: 10),
-                  Expanded(child: InkWell(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _CreatorProfilePage(
-                      name: creator['name']!, handle: handle, bio: creator['bio']!,
-                      isFollowing: _following.contains(handle),
-                      onFollowChanged: (follow) => setState(() { if (follow) { _following.add(handle); } else { _following.remove(handle); } }),
-                      onBlocked: () => setState(() { _blocked.add(handle); _following.remove(handle); }),
-                    ))),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(creator['name']!, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      Text(handle, style: const TextStyle(fontSize: 11, color: Colors.white60)),
-                      Text(creator['bio']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white54)),
-                    ]),
-                  )),
-                  const SizedBox(width: 8),
-                  SizedBox(height: 34, child: FilledButton(
-                    onPressed: () => setState(() { if (isFollowing) { _following.remove(handle); } else { _following.add(handle); } }),
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 13), backgroundColor: isFollowing ? const Color(0xFF29243A) : const Color(0xFF7650C8)),
-                    child: Text(isFollowing ? 'Following' : 'Follow', style: const TextStyle(fontSize: 11)),
-                  )),
-                ]),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF151827),
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(color: const Color(0xFF242B40)),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 25,
+                      backgroundColor: const Color(0xFF49327D),
+                      backgroundImage: avatar == null || avatar.isEmpty
+                          ? null
+                          : NetworkImage(avatar),
+                      child: avatar == null || avatar.isEmpty
+                          ? Text(name.isEmpty ? 'N' : name[0].toUpperCase(),
+                              style: const TextStyle(fontWeight: FontWeight.bold))
+                          : null,
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text('@$username', maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, color: Colors.white60)),
+                          if (bio.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(bio, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                          ],
+                          const SizedBox(height: 4),
+                          Text('$followers followers',
+                              style: const TextStyle(fontSize: 10, color: Color(0xFF79B8FF))),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 35,
+                      child: OutlinedButton(
+                        onPressed: busy ? null : () => _toggleFollow(person),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          backgroundColor: following ? const Color(0xFF29243A) : const Color(0xFF7650C8),
+                          foregroundColor: Colors.white,
+                          side: BorderSide(
+                            color: following ? const Color(0xFF51436E) : Colors.transparent,
+                          ),
+                        ),
+                        child: busy
+                            ? const SizedBox(width: 14, height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2))
+                            : Text(following ? 'Following' : 'Follow',
+                                style: const TextStyle(fontSize: 11)),
+                      ),
+                    ),
+                  ],
+                ),
               );
             }),
-          ]),
-        ),
+        ],
       ),
-      if (filtered.isEmpty && matchingCreators.isEmpty && matchingHashtags.isEmpty)
-        const SliverFillRemaining(hasScrollBody: false, child: Center(child: Text('No results found. Try another search.')))
-      else
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-          sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.88,
-            ),
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final item = filtered[index];
-              final colors = switch (item['colors']) {
-                'pink' => const [Color(0xFF7B285D), Color(0xFF24172F)],
-                'blue' => const [Color(0xFF214E78), Color(0xFF171C32)],
-                'orange' => const [Color(0xFF88502C), Color(0xFF2B1D2A)],
-                _ => const [Color(0xFF593B91), Color(0xFF211A3C)],
-              };
-              return InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => showModalBottomSheet<void>(
-                  context: context, backgroundColor: const Color(0xFF151827),
-                  builder: (sheetContext) => Padding(
-                    padding: const EdgeInsets.all(22),
-                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(item['title']!, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 6),
-                      Text(item['creator']!, style: const TextStyle(color: Colors.white60)),
-                      const SizedBox(height: 12),
-                      Text('Explore ${item['category']} content from the NOVA community.'),
-                      const SizedBox(height: 16),
-                      SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('Done'))),
-                    ]),
-                  ),
-                ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-                    border: Border.all(color: Colors.white.withOpacity(0.08)),
-                  ),
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Row(children: [
-                      const Icon(Icons.auto_awesome_rounded, size: 17, color: Colors.white70),
-                      const Spacer(),
-                      Text(item['category']!, style: const TextStyle(fontSize: 10, color: Colors.white70)),
-                    ]),
-                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(item['tag']!, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-                      const SizedBox(height: 5),
-                      Text(item['title']!, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 3),
-                      Text(item['creator']!, style: const TextStyle(fontSize: 11, color: Colors.white70)),
-                    ]),
-                  ]),
-                ),
-              );
-            }, childCount: filtered.length),
-          ),
-        ),
-    ]);
+    );
   }
 }
 
