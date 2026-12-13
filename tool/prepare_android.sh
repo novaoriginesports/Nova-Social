@@ -26,7 +26,7 @@ if plugin_line not in s:
     marker = 'plugins {'
     if marker not in s:
         raise SystemExit("Could not find plugins block in android/settings.gradle.kts")
-    s = s.replace(marker, marker + "\\n" + plugin_line, 1)
+    s = s.replace(marker, marker + "\n" + plugin_line, 1)
 settings.write_text(s)
 
 g = app_gradle.read_text()
@@ -35,15 +35,15 @@ if apply_line not in g:
     marker = 'plugins {'
     if marker not in g:
         raise SystemExit("Could not find plugins block in android/app/build.gradle.kts")
-    g = g.replace(marker, marker + "\\n" + apply_line, 1)
+    g = g.replace(marker, marker + "\n" + apply_line, 1)
 
 # Keep the application ID exactly aligned with the registered Firebase app.
 import re
-g, count = re.subn(r'applicationId\\s*=\\s*"[^"]+"',
+g, count = re.subn(r'applicationId\s*=\s*"[^"]+"',
                    'applicationId = "com.novaorigin.novasocialai"', g, count=1)
 if count == 0:
     raise SystemExit("Could not set Android applicationId.")
-g, count = re.subn(r'namespace\\s*=\\s*"[^"]+"',
+g, count = re.subn(r'namespace\s*=\s*"[^"]+"',
                    'namespace = "com.novaorigin.novasocialai"', g, count=1)
 if count == 0:
     raise SystemExit("Could not set Android namespace.")
