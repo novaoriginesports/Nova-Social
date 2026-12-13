@@ -13,6 +13,7 @@ import 'services/user_profile_service.dart';
 import 'services/fcm_service.dart';
 import 'services/social_post_service.dart';
 import 'services/social_discovery_service.dart';
+import 'services/story_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -93,6 +94,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
   void initState() {
     super.initState();
     _loadFeed();
+    _loadStories();
   }
 
   Future<void> _loadFeed() async {
@@ -118,7 +120,9 @@ class _SocialHomePageState extends State<SocialHomePage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Post upload failed: $error')));
     }
   }
-  final List<Map<String, String>> _stories = [];
+  final List<Map<String, dynamic>> _stories = [];
+  final StoryService _storyService = StoryService();
+  bool _storiesLoading = true;
   final List<Map<String, String>> _savedPosts = [];
   final ImagePicker _storyPicker = ImagePicker();
   static const _tabs = ['Home', 'Explore', 'Create', 'Reels', 'Profile'];
@@ -226,36 +230,36 @@ class _SocialHomePageState extends State<SocialHomePage> {
     });
   }
 
-  Future<void> _addStory() async {
+  Future<void> _loadStories() async {
     try {
-      final picked = await _storyPicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 2000,
-      );
-      if (picked == null || !mounted) return;
-      setState(() => _stories.insert(0, {
-        'path': picked.path,
-        'createdAt': DateTime.now().toIso8601String(),
-      }));
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Your story was added to this device preview.')),
-      );
+      final rows = await _storyService.loadActiveStories();
+      if (!mounted) return;
+      setState(() { _stories..clear()..addAll(rows); _storiesLoading = false; });
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not add story: $error')),
-      );
+      setState(() => _storiesLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Stories could not load: $error')));
+    }
+  }
+
+  Future<void> _addStory() async {
+    try {
+      final picked = await _storyPicker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 2000);
+      if (picked == null || !mounted) return;
+      await _storyService.createStory(File(picked.path));
+      await _loadStories();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your story is live for 24 hours.')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not publish story: $error')));
     }
   }
 
   void _openStory(int index) {
     if (index < 0 || index >= _stories.length) return;
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => _StoryViewerPage(
-        stories: List<Map<String, String>>.from(_stories),
-        initialIndex: index,
-      ),
+      builder: (_) => _StoryViewerPage(stories: List<Map<String, dynamic>>.from(_stories), initialIndex: index, service: _storyService),
     ));
   }
 
@@ -817,9 +821,10 @@ class _StoryBubble extends StatelessWidget {
 
 
 class _StoryViewerPage extends StatefulWidget {
-  const _StoryViewerPage({required this.stories, required this.initialIndex});
-  final List<Map<String, String>> stories;
+  const _StoryViewerPage({required this.stories, required this.initialIndex, required this.service});
+  final List<Map<String, dynamic>> stories;
   final int initialIndex;
+  final StoryService service;
 
   @override
   State<_StoryViewerPage> createState() => _StoryViewerPageState();
@@ -834,6 +839,11 @@ class _StoryViewerPageState extends State<_StoryViewerPage> {
     super.initState();
     _index = widget.initialIndex;
     _controller = PageController(initialPage: widget.initialIndex);
+    _markCurrentSeen();
+  }
+
+  Future<void> _markCurrentSeen() async {
+    try { await widget.service.markSeen(widget.stories[_index]['id'].toString()); } catch (_) {}
   }
 
   @override
@@ -852,11 +862,11 @@ class _StoryViewerPageState extends State<_StoryViewerPage> {
             PageView.builder(
               controller: _controller,
               itemCount: widget.stories.length,
-              onPageChanged: (value) => setState(() => _index = value),
+              onPageChanged: (value) { setState(() => _index = value); _markCurrentSeen(); },
               itemBuilder: (context, index) => Center(
                 child: InteractiveViewer(
-                  child: Image.file(
-                    File(widget.stories[index]['path']!),
+                  child: Image.network(
+                    widget.stories[index]['media_url'].toString(),
                     fit: BoxFit.contain,
                     width: double.infinity,
                     height: double.infinity,
