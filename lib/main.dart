@@ -1301,6 +1301,8 @@ class _ProfilePageState extends State<_ProfilePage> {
   bool _twoFactorPreview = false;
   bool _autoplayVideos = true;
   bool _dataSaver = false;
+  bool _creatorMode = true;
+  bool _verificationRequested = false;
   final ImagePicker _picker = ImagePicker();
 
   Future<void> _changePhoto() async {
@@ -1338,6 +1340,21 @@ class _ProfilePageState extends State<_ProfilePage> {
     name.dispose();
     username.dispose();
     bio.dispose();
+  }
+
+  Future<void> _requestVerification() async {
+    final sent = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Request verification'),
+      content: const Text('Verification is not available yet. In the full app, you will be able to submit identity and creator details for review.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Close')),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Request preview')),
+      ],
+    ));
+    if (sent == true && mounted) {
+      setState(() => _verificationRequested = true);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Verification interest saved in this preview only.')));
+    }
   }
 
   Future<void> _switchAccount() async {
@@ -1438,6 +1455,22 @@ class _ProfilePageState extends State<_ProfilePage> {
             onChanged: (value) { setState(() => _allowMentions = value); updateSheet(() {}); },
           ),
           const Divider(color: Color(0xFF39304F)),
+          const ListTile(title: Text('Creator account', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('Creator tools and verification status.')),
+          SwitchListTile(
+            secondary: const Icon(Icons.auto_awesome_outlined),
+            title: const Text('Creator mode'),
+            subtitle: const Text('Show creator account tools on your profile.'),
+            value: _creatorMode,
+            onChanged: (value) { setState(() => _creatorMode = value); updateSheet(() {}); },
+          ),
+          ListTile(
+            leading: const Icon(Icons.verified_outlined, color: Color(0xFF64A8FF)),
+            title: const Text('Verification'),
+            subtitle: Text(_verificationRequested ? 'Request noted in this preview' : 'Not verified'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () { Navigator.pop(sheetContext); _requestVerification(); },
+          ),
+          const Divider(color: Color(0xFF39304F)),
           const ListTile(title: Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('Choose which alerts you want to preview.')),
           SwitchListTile(secondary: const Icon(Icons.favorite_outline), title: const Text('Likes'), value: _pushLikes, onChanged: (value) { setState(() => _pushLikes = value); updateSheet(() {}); }),
           SwitchListTile(secondary: const Icon(Icons.mode_comment_outlined), title: const Text('Comments'), value: _pushComments, onChanged: (value) { setState(() => _pushComments = value); updateSheet(() {}); }),
@@ -1490,7 +1523,19 @@ class _ProfilePageState extends State<_ProfilePage> {
         ])),
       ]),
       const SizedBox(height: 18),
-      Text(_name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+      Row(children: [
+        Flexible(child: Text(_name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+        if (_creatorMode) ...[
+          const SizedBox(width: 7),
+          const Icon(Icons.auto_awesome, size: 16, color: Color(0xFFB69CFF)),
+          const SizedBox(width: 4),
+          const Text('CREATOR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFB69CFF), letterSpacing: 1)),
+        ],
+      ]),
+      if (_verificationRequested) const Padding(
+        padding: EdgeInsets.only(top: 5),
+        child: Row(children: [Icon(Icons.hourglass_top_rounded, size: 14, color: Colors.amber), SizedBox(width: 5), Text('Verification request preview', style: TextStyle(fontSize: 11, color: Colors.amber))]),
+      ),
       const SizedBox(height: 2),
       Text(_username, style: const TextStyle(color: Colors.white60)),
       const SizedBox(height: 8),
