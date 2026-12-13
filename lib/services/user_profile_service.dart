@@ -1,48 +1,40 @@
 import 'dart:io';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class UserProfileService {
-  UserProfileService({FirebaseFirestore? db, FirebaseAuth? auth, FirebaseStorage? storage})
-      : _db = db ?? FirebaseFirestore.instance,
-        _auth = auth ?? FirebaseAuth.instance,
-        _storage = storage ?? FirebaseStorage.instance;
+  UserProfileService({SupabaseClient? client})
+      : _client = client ?? Supabase.instance.client;
 
-  final FirebaseFirestore _db;
-  final FirebaseAuth _auth;
-  final FirebaseStorage _storage;
+  final SupabaseClient _client;
 
   String get uid {
-    final user = _auth.currentUser;
+    final user = _client.auth.currentUser;
     if (user == null) throw StateError('Sign in to manage your NOVA profile.');
-    return user.uid;
+    return user.id;
   }
 
-  DocumentReference<Map<String, dynamic>> get _profile => _db.collection('users').doc(uid);
-
-  Stream<DocumentSnapshot<Map<String, dynamic>>> watchProfile() => _profile.snapshots();
-
   Future<Map<String, dynamic>> loadOrCreate() async {
-    final user = _auth.currentUser;
+    final user = _client.auth.currentUser;
     if (user == null) throw StateError('Sign in to manage your NOVA profile.');
-    final ref = _db.collection('users').doc(user.uid);
-    final snapshot = await ref.get();
-    if (!snapshot.exists) {
-      final data = {
-        'uid': user.uid,
-        'displayName': user.displayName ?? 'NOVA Creator',
-        'username': (user.email?.split('@').first ?? 'nova_user').replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_'),
-        'email': user.email ?? '',
-        'bio': 'Welcome to my NOVA SOCIAL profile ✨',
-        'photoUrl': user.photoURL ?? '',
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-      await ref.set(data);
-      return data;
-    }
-    return snapshot.data() ?? <String, dynamic>{};
+
+    final existing = await _client.from('profiles').select().eq('id', user.id).maybeSingle();
+    if (existing != null) return Map<String, dynamic>.from(existing);
+
+    final rawName = (user.userMetadata?['display_name'] as String?)?.trim();
+    final displayName = (rawName == null || rawName.isEmpty) ? 'NOVA Creator' : rawName;
+    final emailName = (user.email?.split('@').first ?? 'nova_user')
+        .replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+    final base = emailName.length > 22 ? emailName.substring(0, 22) : emailName;
+    final username = '${base}_${user.id.substring(0, 6)}';
+    final data = {
+      'id': user.id,
+      'username': username,
+      'display_name': displayName,
+      'bio': 'Welcome to my NOVA SOCIAL profile ✨',
+      'avatar_url': user.userMetadata?['avatar_url'],
+    };
+    await _client.from('profiles').upsert(data, onConflict: 'id');
+    return data;
   }
 
   Future<void> save({
@@ -50,25 +42,30 @@ class UserProfileService {
     required String username,
     required String bio,
   }) async {
-    await _profile.set({
-      'uid': uid,
-      'displayName': displayName.trim(),
+    await _client.from('profiles').upsert({
+      'id': uid,
+      'display_name': displayName.trim(),
       'username': username.trim().replaceFirst(RegExp(r'^@'), ''),
       'bio': bio.trim(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-    await _auth.currentUser?.updateDisplayName(displayName.trim());
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'id');
+    await _client.auth.updateUser(UserAttributes(data: {'display_name': displayName.trim()}));
   }
 
   Future<String> uploadAvatar(File image) async {
-    final ref = _storage.ref('users/$uid/profile/avatar.jpg');
-    await ref.putFile(image, SettableMetadata(contentType: 'image/jpeg'));
-    final url = await ref.getDownloadURL();
-    await _profile.set({
-      'photoUrl': url,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-    await _auth.currentUser?.updatePhotoURL(url);
+    final path = '${uid}/avatar.jpg';
+    await _client.storage.from('nova-avatars').upload(
+      path,
+      image,
+      fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+    );
+    final url = _client.storage.from('nova-avatars').getPublicUrl(path);
+    await _client.from('profiles').upsert({
+      'id': uid,
+      'avatar_url': url,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'id');
+    await _client.auth.updateUser(UserAttributes(data: {'avatar_url': url}));
     return url;
   }
 }
