@@ -902,17 +902,13 @@ class _StoryViewerPageState extends State<_StoryViewerPage> {
               itemCount: widget.stories.length,
               onPageChanged: (value) { setState(() => _index = value); _markCurrentSeen(); },
               itemBuilder: (context, index) => Center(
-                child: InteractiveViewer(
-                  child: Image.network(
-                    widget.stories[index]['media_url'].toString(),
-                    fit: BoxFit.contain,
-                    width: double.infinity,
-                    height: double.infinity,
-                    errorBuilder: (_, __, ___) => const Center(
-                      child: Text('This story image is no longer available.'),
-                    ),
-                  ),
-                ),
+                child: widget.stories[index]['media_type'] == 'video'
+                  ? _StoryVideoPlayer(url: widget.stories[index]['media_url'].toString())
+                  : InteractiveViewer(child: Image.network(
+                      widget.stories[index]['media_url'].toString(),
+                      fit: BoxFit.contain, width: double.infinity, height: double.infinity,
+                      errorBuilder: (_, __, ___) => const Center(child: Text('This story image is no longer available.')),
+                    )),
               ),
             ),
             Positioned(
@@ -950,6 +946,26 @@ class _StoryViewerPageState extends State<_StoryViewerPage> {
                 ],
               ),
             ),
+            Positioned(
+              bottom: 22, left: 16, right: 16,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: ['❤️','🔥','😂','😍','👏'].map((emoji) => InkWell(
+                  borderRadius: BorderRadius.circular(28),
+                  onTap: () async {
+                    try {
+                      await widget.service.react(widget.stories[_index]['id'].toString(), emoji);
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reacted $emoji')));
+                    } catch (error) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reaction failed: $error')));
+                    }
+                  },
+                  child: Padding(padding: const EdgeInsets.all(8), child: Text(emoji, style: const TextStyle(fontSize: 27))),
+                )).toList(),
+              ),
+            ),
             if (_index > 0)
               Positioned(
                 left: 0, top: 80, bottom: 30, width: 70,
@@ -975,6 +991,35 @@ class _StoryViewerPageState extends State<_StoryViewerPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _StoryVideoPlayer extends StatefulWidget {
+  const _StoryVideoPlayer({required this.url});
+  final String url;
+  @override
+  State<_StoryVideoPlayer> createState() => _StoryVideoPlayerState();
+}
+
+class _StoryVideoPlayerState extends State<_StoryVideoPlayer> {
+  late final VideoPlayerController _controller;
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      ..initialize().then((_) { if (mounted) setState(() {}); })
+      ..setLooping(true)
+      ..play();
+  }
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    if (!_controller.value.isInitialized) return const Center(child: CircularProgressIndicator());
+    return GestureDetector(
+      onTap: () => setState(() => _controller.value.isPlaying ? _controller.pause() : _controller.play()),
+      child: AspectRatio(aspectRatio: _controller.value.aspectRatio, child: VideoPlayer(_controller)),
     );
   }
 }
