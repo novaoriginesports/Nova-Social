@@ -18,26 +18,45 @@ create policy "Users read their own notifications" on public.notifications for s
 drop policy if exists "Users mark their own notifications read" on public.notifications;
 create policy "Users mark their own notifications read" on public.notifications for update to authenticated using ((select auth.uid()) = recipient_id) with check ((select auth.uid()) = recipient_id);
 create or replace function public.create_nova_activity_notification()
-returns trigger language plpgsql security definer set search_path = public
+returns trigger
+language plpgsql
+security definer
+set search_path = public
 as $$
-declare v_recipient uuid; v_actor uuid; v_kind text; v_post_id uuid;
+declare
+  v_recipient uuid;
+  v_actor uuid;
+  v_kind text;
+  v_post_id uuid;
 begin
-  v_actor := new.user_id;
   if tg_table_name = 'follows' then
-    v_recipient := new.following_id; v_actor := new.follower_id; v_kind := 'follow'; v_post_id := null;
+    v_recipient := new.following_id;
+    v_actor := new.follower_id;
+    v_kind := 'follow';
+    v_post_id := null;
   elsif tg_table_name = 'post_likes' then
-    select user_id into v_recipient from public.posts where id = new.post_id; v_kind := 'like'; v_post_id := new.post_id;
+    v_actor := new.user_id;
+    select user_id into v_recipient from public.posts where id = new.post_id;
+    v_kind := 'like';
+    v_post_id := new.post_id;
   elsif tg_table_name = 'comments' then
-    select user_id into v_recipient from public.posts where id = new.post_id; v_kind := 'comment'; v_post_id := new.post_id;
-  else return new;
+    v_actor := new.user_id;
+    select user_id into v_recipient from public.posts where id = new.post_id;
+    v_kind := 'comment';
+    v_post_id := new.post_id;
+  else
+    return new;
   end if;
+
   if v_recipient is not null and v_actor is not null and v_recipient <> v_actor then
-    insert into public.notifications(recipient_id, actor_id, kind, post_id) values (v_recipient, v_actor, v_kind, v_post_id);
+    insert into public.notifications(recipient_id, actor_id, kind, post_id)
+    values (v_recipient, v_actor, v_kind, v_post_id);
   end if;
   return new;
 end;
 $$;
 revoke all on function public.create_nova_activity_notification() from public, anon, authenticated;
+
 drop trigger if exists follows_activity_notification on public.follows;
 create trigger follows_activity_notification after insert on public.follows for each row execute function public.create_nova_activity_notification();
 drop trigger if exists post_likes_activity_notification on public.post_likes;
