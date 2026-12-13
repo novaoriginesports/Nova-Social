@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -206,7 +207,39 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   final _input = TextEditingController();
   final _picker = ImagePicker();
   bool _sending = false;
+  String? _otherUid;
+  Timer? _presenceTimer;
+  Timer? _typingTimer;
   final Set<String> _queuedReadIds = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _startPresence();
+  }
+
+  Future<void> _startPresence() async {
+    try {
+      await _service.updatePresence(online: true);
+      final uid = _service.currentUid;
+      final members = await Supabase.instance.client.from('chat_members').select('user_id').eq('chat_id', widget.chatId);
+      final others = List<Map<String, dynamic>>.from(members).where((m) => m['user_id'] != uid).toList();
+      if (others.isNotEmpty && mounted) setState(() => _otherUid = others.first['user_id'].toString());
+      _presenceTimer = Timer.periodic(const Duration(seconds: 25), (_) {
+        _service.updatePresence(online: true).catchError((_) {});
+      });
+    } catch (_) {}
+  }
+
+  void _onTyping(String value) {
+    _service.setTyping(chatId: widget.chatId, typing: value.trim().isNotEmpty).catchError((_) {});
+    _typingTimer?.cancel();
+    if (value.trim().isNotEmpty) {
+      _typingTimer = Timer(const Duration(seconds: 3), () {
+        _service.setTyping(chatId: widget.chatId, typing: false).catchError((_) {});
+      });
+    }
+  }
 
   void _markIncomingRead(List<Map<String, dynamic>> messages, String? uid) {
     if (uid == null) return;
@@ -220,7 +253,13 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   }
 
   @override
-  void dispose() { _input.dispose(); super.dispose(); }
+  void dispose() {
+    _presenceTimer?.cancel();
+    _typingTimer?.cancel();
+    _service.setTyping(chatId: widget.chatId, typing: false).catchError((_) {});
+    _service.updatePresence(online: false).catchError((_) {});
+    _input.dispose(); super.dispose();
+  }
 
   Future<void> _send() async {
     final text = _input.text.trim();
@@ -256,11 +295,30 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-            Text(widget.username.isEmpty ? 'NOVA MEMBER' : '@${widget.username}', style: const TextStyle(fontSize: 10, color: Colors.white54)),
+            if (_otherUid == null)
+              Text(widget.username.isEmpty ? 'NOVA MEMBER' : '@${widget.username}', style: const TextStyle(fontSize: 10, color: Colors.white54))
+            else
+              StreamBuilder<List<Map<String, dynamic>>>(
+                stream: _service.watchPresence(_otherUid!),
+                builder: (context, snap) {
+                  final row = snap.data?.isNotEmpty == true ? snap.data!.first : null;
+                  final online = row?['is_online'] == true;
+                  return Text(online ? '● Online' : (row?['last_seen'] == null ? '@${widget.username}' : 'Last seen recently'),
+                    style: TextStyle(fontSize: 10, color: online ? const Color(0xFF55DDA0) : Colors.white54));
+                },
+              ),
           ])),
         ]),
       ),
       body: Column(children: [
+        if (_otherUid != null)
+          StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _service.watchTyping(widget.chatId),
+            builder: (context, snap) {
+              final typing = (snap.data ?? []).any((r) => r['user_id'] == _otherUid && r['is_typing'] == true && DateTime.tryParse(r['updated_at']?.toString() ?? '')?.isAfter(DateTime.now().subtract(const Duration(seconds: 8))) == true);
+              return SizedBox(height: 22, child: typing ? const Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(left: 18), child: Text('Typing…', style: TextStyle(color: _chatBlue, fontSize: 11, fontWeight: FontWeight.w700)))) : null);
+            },
+          ),
         Expanded(child: StreamBuilder<List<Map<String,dynamic>>>(
           stream: _service.watchMessages(widget.chatId),
           builder: (context, snapshot) {
@@ -327,7 +385,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
           child: Row(children: [
             IconButton(onPressed: _sending ? null : _sendPhoto, icon: const Icon(Icons.add_photo_alternate_outlined, color: _chatBlue)),
             Expanded(child: TextField(
-              controller: _input, onSubmitted: (_) => _send(), textInputAction: TextInputAction.send,
+              controller: _input, onChanged: _onTyping, onSubmitted: (_) => _send(), textInputAction: TextInputAction.send,
               decoration: InputDecoration(hintText: 'Write a message…', filled: true, fillColor: _chatCard,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(25), borderSide: BorderSide.none),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12)),
