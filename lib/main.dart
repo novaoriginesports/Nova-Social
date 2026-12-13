@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 import 'screens/auth_screen.dart';
 
 void main() => runApp(const NovaSocialApp());
@@ -102,7 +103,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
         const SnackBar(content: Text('Post added to this local preview feed.')),
       );
     });
-    if (_tab == 3) return const _PlaceholderPage(title: 'Reels', icon: Icons.play_circle_fill_rounded, subtitle: 'Short videos will appear here');
+    if (_tab == 3) return const _ReelsPage();
     if (_tab == 4) return _ProfilePage(posts: _draftPosts);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -729,6 +730,101 @@ class _PostCardState extends State<_PostCard> {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+class _ReelsPage extends StatefulWidget {
+  const _ReelsPage({super.key});
+  @override
+  State<_ReelsPage> createState() => _ReelsPageState();
+}
+class _ReelsPageState extends State<_ReelsPage> {
+  final ImagePicker _picker = ImagePicker();
+  final List<XFile> _videos = [];
+  VideoPlayerController? _controller;
+  int _index = 0;
+  bool _loading = false;
+  bool _liked = false;
+  @override
+  void dispose() { _controller?.dispose(); super.dispose(); }
+  Future<void> _addVideo() async {
+    try {
+      final video = await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3));
+      if (video == null || !mounted) return;
+      setState(() => _videos.add(video));
+      if (_videos.length == 1) _loadVideo(0);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not select video: $error')));
+    }
+  }
+  Future<void> _loadVideo(int index) async {
+    if (index < 0 || index >= _videos.length) return;
+    setState(() { _index = index; _loading = true; _liked = false; });
+    final previous = _controller;
+    _controller = null;
+    await previous?.dispose();
+    final next = VideoPlayerController.file(File(_videos[index].path));
+    try {
+      await next.initialize();
+      if (!mounted) { await next.dispose(); return; }
+      next.setLooping(true);
+      await next.play();
+      setState(() { _controller = next; _loading = false; });
+    } catch (error) {
+      await next.dispose();
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Video could not play: $error')));
+    }
+  }
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(fit: StackFit.expand, children: [
+        if (_videos.isEmpty)
+          Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.video_library_outlined, size: 64, color: Colors.white54),
+            const SizedBox(height: 14),
+            const Text('Your Reels space', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            const Text('Choose a video from your gallery to preview.', style: TextStyle(color: Colors.white60)),
+            const SizedBox(height: 18),
+            FilledButton.icon(onPressed: _addVideo, icon: const Icon(Icons.add), label: const Text('Add your first Reel')),
+          ]))
+        else if (_loading || controller == null)
+          const Center(child: CircularProgressIndicator())
+        else
+          GestureDetector(
+            onTap: () { if (controller.value.isPlaying) { controller.pause(); } else { controller.play(); } setState(() {}); },
+            child: Center(child: AspectRatio(aspectRatio: controller.value.aspectRatio, child: VideoPlayer(controller))),
+          ),
+        Positioned(top: 18, left: 18, right: 18, child: Row(children: [
+          const Text('REELS', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 2)),
+          const Spacer(),
+          IconButton(onPressed: _addVideo, icon: const Icon(Icons.add_circle_outline, size: 28)),
+        ])),
+        if (_videos.isNotEmpty && controller != null && !_loading)
+          Positioned(right: 14, bottom: 100, child: Column(children: [
+            IconButton(onPressed: () => setState(() => _liked = !_liked), icon: Icon(_liked ? Icons.favorite : Icons.favorite_border, color: _liked ? Colors.pinkAccent : Colors.white, size: 32)),
+            Text(_liked ? 'Liked' : 'Like', style: const TextStyle(fontSize: 11)),
+            const SizedBox(height: 18),
+            IconButton(onPressed: _addVideo, icon: const Icon(Icons.video_call_outlined, size: 30)),
+            const Text('Add', style: TextStyle(fontSize: 11)),
+          ])),
+        if (_videos.length > 1)
+          Positioned(left: 14, bottom: 24, child: Row(children: [
+            IconButton(onPressed: _index > 0 ? () => _loadVideo(_index - 1) : null, icon: const Icon(Icons.skip_previous_rounded)),
+            Text('\${_index + 1} / \${_videos.length}'),
+            IconButton(onPressed: _index < _videos.length - 1 ? () => _loadVideo(_index + 1) : null, icon: const Icon(Icons.skip_next_rounded)),
+          ])),
+        if (controller != null && controller.value.isInitialized)
+          Positioned(left: 0, right: 0, bottom: 0, child: VideoProgressIndicator(controller, allowScrubbing: true, colors: const VideoProgressColors(playedColor: Color(0xFF9B72F2), bufferedColor: Colors.white30, backgroundColor: Colors.white12))),
+      ]),
     );
   }
 }
