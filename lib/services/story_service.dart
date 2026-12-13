@@ -55,6 +55,12 @@ class StoryService {
     await _client.from('story_views').upsert({'story_id': storyId, 'viewer_id': uid}, onConflict: 'story_id,viewer_id');
   }
 
+  Future<void> react(String storyId, String reaction) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('Sign in to react to stories.');
+    await _client.from('story_reactions').upsert({'story_id': storyId, 'user_id': uid, 'reaction': reaction}, onConflict: 'story_id,user_id');
+  }
+
   Future<int> viewCount(String storyId) async {
     final rows = await _client.from('story_views').select('story_id').eq('story_id', storyId);
     return rows.length;
