@@ -320,32 +320,62 @@ class _NotificationsPageState extends State<_NotificationsPage> {
   }
 }
 
-class _ChatsPage extends StatelessWidget {
+class _ChatsPage extends StatefulWidget {
   const _ChatsPage({super.key});
+  @override
+  State<_ChatsPage> createState() => _ChatsPageState();
+}
+
+class _ChatsPageState extends State<_ChatsPage> {
+  final TextEditingController _search = TextEditingController();
   static const chats = [
-    {'name':'Aarav Sharma','handle':'@aarav','message':'Hey! Welcome to NOVA 👋','time':'2m','color':'blue'},
-    {'name':'Meera Kapoor','handle':'@meera.k','message':'That photo looks amazing!','time':'18m','color':'pink'},
-    {'name':'Kabir Singh','handle':'@kabir.play','message':'Let’s team up this weekend','time':'1h','color':'purple'},
-    {'name':'Ishita Verma','handle':'@ishita.v','message':'Thanks for sharing ✨','time':'3h','color':'orange'},
+    {'name':'Aarav Sharma','handle':'@aarav','message':'Hey! Welcome to NOVA 👋','time':'2m','online':'yes'},
+    {'name':'Meera Kapoor','handle':'@meera.k','message':'That photo looks amazing!','time':'18m','online':'yes'},
+    {'name':'Kabir Singh','handle':'@kabir.play','message':'Let’s team up this weekend','time':'1h','online':'no'},
+    {'name':'Ishita Verma','handle':'@ishita.v','message':'Thanks for sharing ✨','time':'3h','online':'no'},
   ];
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w800))),
-    body: ListView(padding: const EdgeInsets.all(14), children: [
-      TextField(decoration: InputDecoration(hintText:'Search messages',prefixIcon:const Icon(Icons.search),filled:true,fillColor:const Color(0xFF151827),border:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:BorderSide.none))),
-      const SizedBox(height:18),
-      const Text('CHATS',style:TextStyle(fontSize:12,letterSpacing:1.5,color:Colors.white54,fontWeight:FontWeight.bold)),
-      const SizedBox(height:8),
-      ...chats.map((chat)=>ListTile(
-        contentPadding:const EdgeInsets.symmetric(vertical:6,horizontal:4),
-        leading:CircleAvatar(radius:25,backgroundColor:const Color(0xFF49327D),child:Text(chat['name']![0],style:const TextStyle(fontWeight:FontWeight.bold))),
-        title:Text(chat['name']!,style:const TextStyle(fontWeight:FontWeight.bold)),
-        subtitle:Text(chat['message']!,maxLines:1,overflow:TextOverflow.ellipsis),
-        trailing:Text(chat['time']!,style:const TextStyle(color:Colors.white54,fontSize:11)),
-        onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>_ChatThreadPage(name:chat['name']!))),
-      )),
-    ]),
-  );
+  void dispose() { _search.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
+    final filtered = chats.where((chat) => chat.values.any((value) => value.toLowerCase().contains(query))).toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w800))),
+      body: ListView(padding: const EdgeInsets.all(14), children: [
+        TextField(
+          controller: _search,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText:'Search people or conversations',
+            prefixIcon:const Icon(Icons.search),
+            suffixIcon: _search.text.isEmpty ? null : IconButton(onPressed: () { _search.clear(); setState(() {}); }, icon: const Icon(Icons.close)),
+            filled:true, fillColor:Theme.of(context).colorScheme.surfaceContainerHighest,
+            border:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:BorderSide.none),
+          ),
+        ),
+        const SizedBox(height:18),
+        const Text('CHATS',style:TextStyle(fontSize:12,letterSpacing:1.5,color:Colors.white54,fontWeight:FontWeight.bold)),
+        const SizedBox(height:8),
+        if (filtered.isEmpty) const Padding(padding: EdgeInsets.all(28), child: Center(child: Text('No conversations found.'))),
+        ...filtered.map((chat) => ListTile(
+          contentPadding:const EdgeInsets.symmetric(vertical:6,horizontal:4),
+          leading: Stack(children: [
+            CircleAvatar(radius:25,backgroundColor:const Color(0xFF49327D),child:Text(chat['name']![0],style:const TextStyle(fontWeight:FontWeight.bold))),
+            if (chat['online'] == 'yes') Positioned(right:0,bottom:0,child:Container(width:12,height:12,decoration:BoxDecoration(color:Colors.greenAccent,border:Border.all(color:Theme.of(context).scaffoldBackgroundColor,width:2),shape:BoxShape.circle))),
+          ]),
+          title:Text(chat['name']!,style:const TextStyle(fontWeight:FontWeight.bold)),
+          subtitle:Text(chat['message']!,maxLines:1,overflow:TextOverflow.ellipsis),
+          trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+            Text(chat['time']!,style:const TextStyle(color:Colors.white54,fontSize:11)),
+            const SizedBox(height:4),
+            if (chat['online'] == 'yes') const Text('Online',style:TextStyle(color:Colors.greenAccent,fontSize:10)),
+          ]),
+          onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>_ChatThreadPage(name:chat['name']!))),
+        )),
+      ]),
+    );
+  }
 }
 
 class _ChatThreadPage extends StatefulWidget {
@@ -356,6 +386,7 @@ class _ChatThreadPage extends StatefulWidget {
 }
 class _ChatThreadPageState extends State<_ChatThreadPage> {
   final _input=TextEditingController();
+  final ImagePicker _picker = ImagePicker();
   final List<String> _messages=['Hey! Welcome to NOVA 👋'];
   @override
   void dispose(){_input.dispose();super.dispose();}
@@ -365,6 +396,11 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
     setState(()=>_messages.add(value));
     _input.clear();
   }
+  Future<void> _attachImage() async {
+    final image = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 82);
+    if (image == null || !mounted) return;
+    setState(() => _messages.add('__image__${image.path}'));
+  }
   @override
   Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:Row(children:[
@@ -372,24 +408,32 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
       const SizedBox(width:10),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(widget.name,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
-        const Text('NOVA member',style:TextStyle(fontSize:11,color:Colors.white54)),
+        const Text('NOVA member • Demo chat',style:TextStyle(fontSize:11,color:Colors.white54)),
       ])),
     ])),
     body:Column(children:[
-      Expanded(child:ListView.builder(padding:const EdgeInsets.all(16),itemCount:_messages.length,itemBuilder:(context,index)=>Align(
-        alignment:index.isEven?Alignment.centerLeft:Alignment.centerRight,
-        child:Container(
-          margin:const EdgeInsets.only(bottom:10),
-          padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),
-          constraints:const BoxConstraints(maxWidth:290),
-          decoration:BoxDecoration(color:index.isEven?const Color(0xFF202437):const Color(0xFF6845B5),borderRadius:BorderRadius.circular(17)),
-          child:Text(_messages[index]),
-        ),
-      ))),
+      Expanded(child:ListView.builder(padding:const EdgeInsets.all(16),itemCount:_messages.length,itemBuilder:(context,index) {
+        final message = _messages[index];
+        final isImage = message.startsWith('__image__');
+        final outgoing = index.isOdd;
+        return Align(
+          alignment:outgoing?Alignment.centerRight:Alignment.centerLeft,
+          child:Container(
+            margin:const EdgeInsets.only(bottom:10),
+            padding:const EdgeInsets.all(8),
+            constraints:const BoxConstraints(maxWidth:290),
+            decoration:BoxDecoration(color:outgoing?const Color(0xFF6845B5):Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(17)),
+            child:isImage
+              ? ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.file(File(message.substring(9)),width:230,height:190,fit:BoxFit.cover))
+              : Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:5),child:Text(message)),
+          ),
+        );
+      })),
       SafeArea(top:false,child:Padding(
-        padding:const EdgeInsets.fromLTRB(12,8,12,10),
+        padding:const EdgeInsets.fromLTRB(8,8,12,10),
         child:Row(children:[
-          Expanded(child:TextField(controller:_input,onSubmitted:(_)=>_send(),textInputAction:TextInputAction.send,decoration:InputDecoration(hintText:'Message…',filled:true,fillColor:const Color(0xFF151827),border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide.none),contentPadding:const EdgeInsets.symmetric(horizontal:18,vertical:12)))),
+          IconButton(tooltip:'Attach photo',onPressed:_attachImage,icon:const Icon(Icons.image_outlined)),
+          Expanded(child:TextField(controller:_input,onSubmitted:(_)=>_send(),textInputAction:TextInputAction.send,decoration:InputDecoration(hintText:'Message…',filled:true,fillColor:Theme.of(context).colorScheme.surfaceContainerHighest,border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide.none),contentPadding:const EdgeInsets.symmetric(horizontal:18,vertical:12)))),
           const SizedBox(width:8),
           IconButton.filled(onPressed:_send,icon:const Icon(Icons.send_rounded)),
         ]),
