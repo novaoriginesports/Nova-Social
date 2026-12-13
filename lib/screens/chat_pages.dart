@@ -206,6 +206,18 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   final _input = TextEditingController();
   final _picker = ImagePicker();
   bool _sending = false;
+  final Set<String> _queuedReadIds = <String>{};
+
+  void _markIncomingRead(List<Map<String, dynamic>> messages, String? uid) {
+    if (uid == null) return;
+    for (final message in messages) {
+      final id = message['id']?.toString();
+      if (id == null || message['sender_id'] == uid || !_queuedReadIds.add(id)) continue;
+      _service.markRead(messageId: id, chatId: widget.chatId).catchError((_) {
+        _queuedReadIds.remove(id);
+      });
+    }
+  }
 
   @override
   void dispose() { _input.dispose(); super.dispose(); }
@@ -260,7 +272,12 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
               SizedBox(height: 12), Text('Say hello 👋', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               SizedBox(height: 5), Text('Your messages will appear here on both devices.', style: TextStyle(color: Colors.white54, fontSize: 11)),
             ]));
-            return ListView.builder(
+            _markIncomingRead(messages, uid);
+            return StreamBuilder<List<Map<String, dynamic>>>(
+              stream: _service.watchReadReceipts(widget.chatId),
+              builder: (context, readSnapshot) {
+                final reads = readSnapshot.data ?? <Map<String, dynamic>>[];
+                return ListView.builder(
               reverse: true,
               padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
               itemCount: messages.length,
@@ -280,10 +297,27 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       border: Border.all(color: mine ? const Color(0xFF285B8B) : const Color(0xFF202B3D)),
                       borderRadius: BorderRadius.only(topLeft: const Radius.circular(18), topRight: const Radius.circular(18), bottomLeft: Radius.circular(mine ? 18 : 5), bottomRight: Radius.circular(mine ? 5 : 18)),
                     ),
-                    child: image ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(mediaUrl, width: 220, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Text('Photo unavailable'))) :
-                      Text((message['body'] ?? '').toString(), style: const TextStyle(fontSize: 13, height: 1.35)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (image)
+                          ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(mediaUrl, width: 220, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Text('Photo unavailable')))
+                        else
+                          Text((message['body'] ?? '').toString(), style: const TextStyle(fontSize: 13, height: 1.35)),
+                        if (mine) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            reads.any((receipt) => receipt['message_id'] == message['id'] && receipt['user_id'] != uid) ? 'Seen' : 'Sent',
+                            style: TextStyle(fontSize: 9, color: reads.any((receipt) => receipt['message_id'] == message['id'] && receipt['user_id'] != uid) ? _chatBlue : Colors.white54, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 );
+              },
+            );
               },
             );
           },
