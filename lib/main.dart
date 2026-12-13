@@ -997,6 +997,15 @@ class _ProfilePageState extends State<_ProfilePage> {
   String _name = 'NOVA Creator';
   String _username = '@nova_user';
   String _bio = 'Welcome to my NOVA SOCIAL profile ✨';
+  String? _avatarPath;
+  int _followers = 0;
+  int _following = 0;
+  final ImagePicker _picker = ImagePicker();
+
+  Future<void> _changePhoto() async {
+    final picked = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 900);
+    if (picked != null && mounted) setState(() => _avatarPath = picked.path);
+  }
 
   Future<void> _editProfile() async {
     final name = TextEditingController(text: _name);
@@ -1020,7 +1029,8 @@ class _ProfilePageState extends State<_ProfilePage> {
     if (saved == true && mounted) {
       setState(() {
         _name = name.text.trim().isEmpty ? 'NOVA Creator' : name.text.trim();
-        _username = username.text.trim().isEmpty ? '@nova_user' : username.text.trim();
+        final handle = username.text.trim().replaceAll(' ', '');
+        _username = handle.isEmpty ? '@nova_user' : (handle.startsWith('@') ? handle : '@$handle');
         _bio = bio.text.trim();
       });
     }
@@ -1029,26 +1039,61 @@ class _ProfilePageState extends State<_ProfilePage> {
     bio.dispose();
   }
 
+  void _openSettings() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF151827),
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const ListTile(title: Text('Profile settings', style: TextStyle(fontWeight: FontWeight.bold))),
+        ListTile(leading: const Icon(Icons.person_outline), title: const Text('Edit profile'), onTap: () { Navigator.pop(sheetContext); _editProfile(); }),
+        ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Change profile photo'), onTap: () { Navigator.pop(sheetContext); _changePhoto(); }),
+        const ListTile(leading: Icon(Icons.lock_outline), title: Text('Privacy'), subtitle: Text('Privacy controls will be connected with the backend later.')),
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('About NOVA SOCIAL'), subtitle: Text('Your space. Your people. Your story.')),
+        const SizedBox(height: 12),
+      ])),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 24, 20, 28), children: [
+    final avatar = _avatarPath;
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 28), children: [
       Row(children: [
-        const CircleAvatar(radius: 42, backgroundColor: Color(0xFF49327D), child: Icon(Icons.person_rounded, size: 48)),
-        const SizedBox(width: 24),
+        Stack(alignment: Alignment.bottomRight, children: [
+          CircleAvatar(
+            radius: 43,
+            backgroundColor: const Color(0xFF49327D),
+            backgroundImage: avatar == null ? null : FileImage(File(avatar)),
+            child: avatar == null ? const Icon(Icons.person_rounded, size: 48) : null,
+          ),
+          Material(
+            color: const Color(0xFF8B5CF6),
+            shape: const CircleBorder(),
+            child: InkWell(onTap: _changePhoto, customBorder: const CircleBorder(), child: const Padding(
+              padding: EdgeInsets.all(7), child: Icon(Icons.camera_alt_rounded, size: 15, color: Colors.white),
+            )),
+          ),
+        ]),
+        const SizedBox(width: 20),
         Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
           _ProfileStat(value: widget.posts.length.toString(), label: 'Posts'),
-          const _ProfileStat(value: '0', label: 'Followers'),
-          const _ProfileStat(value: '0', label: 'Following'),
+          _ProfileStat(value: _followers.toString(), label: 'Followers'),
+          _ProfileStat(value: _following.toString(), label: 'Following'),
         ])),
       ]),
       const SizedBox(height: 18),
-      Text(_name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      Text(_name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
       const SizedBox(height: 2),
       Text(_username, style: const TextStyle(color: Colors.white60)),
       const SizedBox(height: 8),
       Text(_bio.isEmpty ? 'No bio yet.' : _bio),
       const SizedBox(height: 16),
-      OutlinedButton(onPressed: _editProfile, child: const Text('Edit profile')),
+      Row(children: [
+        Expanded(child: OutlinedButton.icon(onPressed: _editProfile, icon: const Icon(Icons.edit_outlined, size: 17), label: const Text('Edit profile'))),
+        const SizedBox(width: 10),
+        OutlinedButton(onPressed: _openSettings, child: const Icon(Icons.settings_outlined)),
+      ]),
       const SizedBox(height: 22),
       const Divider(color: Color(0xFF39304F)),
       const SizedBox(height: 12),
@@ -1067,12 +1112,24 @@ class _ProfilePageState extends State<_ProfilePage> {
           ]),
         )
       else
-        ...widget.posts.map((post) => Card(
-          color: const Color(0xFF151827),
-          child: ListTile(leading: const Icon(Icons.article_outlined, color: Color(0xFFB69CFF)), title: Text(post['caption'] ?? ''), subtitle: const Text('Local preview post')),
-        )),
-      const SizedBox(height: 10),
-      const Text('Profile edits and post details are saved only in this app session. Account sync is not connected.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: widget.posts.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 4, mainAxisSpacing: 4),
+          itemBuilder: (context, index) {
+            final post = widget.posts[index];
+            final path = post['imagePath'] ?? '';
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: path.isNotEmpty && File(path).existsSync()
+                  ? Image.file(File(path), fit: BoxFit.cover)
+                  : Container(color: const Color(0xFF252039), child: const Icon(Icons.image_outlined, color: Colors.white54)),
+            );
+          },
+        ),
+      const SizedBox(height: 16),
+      const Text('Profile photo, edits and posts are saved only in this app session. Followers, privacy and account sync will work after backend integration.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
     ]);
   }
 }
