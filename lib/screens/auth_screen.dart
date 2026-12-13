@@ -16,6 +16,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
   final SupabaseClient _client = Supabase.instance.client;
 
   bool _isSignUp = false;
@@ -51,6 +52,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
     _name.dispose();
     _email.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
     super.dispose();
   }
 
@@ -290,6 +292,16 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
                     suffixIcon: IconButton(onPressed: () => setState(() => _hidePassword = !_hidePassword), icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: Colors.white54)),
                   ),
                 ),
+                if (_isSignUp) ...[
+                  const SizedBox(height: 13),
+                  TextFormField(
+                    controller: _confirmPassword,
+                    obscureText: _hidePassword,
+                    validator: (v) => (v == null || v != _password.text) ? 'Passwords do not match' : null,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    decoration: _decoration('Confirm password', Icons.lock_reset_rounded),
+                  ),
+                ],
                 if (!_isSignUp) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _loading ? null : _resetPassword, child: const Text('Forgot password?'))),
                 const SizedBox(height: 17),
                 _primaryButton(_isSignUp ? 'Create account' : 'Sign in', _loading ? null : _submit, loading: _loading),
