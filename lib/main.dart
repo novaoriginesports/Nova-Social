@@ -282,9 +282,20 @@ class _SocialHomePageState extends State<SocialHomePage> {
 
   Future<void> _addStory() async {
     try {
-      final picked = await _storyPicker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 2000);
+      final isVideo = await showModalBottomSheet<bool>(
+        context: context,
+        backgroundColor: const Color(0xFF151827),
+        builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_rounded), title: const Text('Photo story'), onTap: () => Navigator.pop(sheet, false)),
+          ListTile(leading: const Icon(Icons.videocam_rounded), title: const Text('Video story'), onTap: () => Navigator.pop(sheet, true)),
+        ])),
+      );
+      if (isVideo == null || !mounted) return;
+      final picked = isVideo
+        ? await _storyPicker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 60))
+        : await _storyPicker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 2000);
       if (picked == null || !mounted) return;
-      await _storyService.createStory(File(picked.path));
+      await _storyService.createStory(File(picked.path), video: isVideo);
       await _loadStories();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your story is live for 24 hours.')));
