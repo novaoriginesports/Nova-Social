@@ -353,6 +353,13 @@ class _ExplorePage extends StatefulWidget {
 class _ExplorePageState extends State<_ExplorePage> {
   final TextEditingController _search = TextEditingController();
   String _category = 'For you';
+  final Set<String> _following = {};
+  static const List<Map<String, String>> _creators = [
+    {'name': 'Aarav Sharma', 'handle': '@aarav', 'bio': 'Gaming • Creator • Good vibes'},
+    {'name': 'Meera Kapoor', 'handle': '@meera.k', 'bio': 'Photography & everyday stories'},
+    {'name': 'Kabir Singh', 'handle': '@kabir.play', 'bio': 'Esports player | Streamer'},
+    {'name': 'Ishita Verma', 'handle': '@ishita.v', 'bio': 'Art, design and lifestyle'},
+  ];
   static const List<Map<String, String>> _items = [
     {'title': 'Creative studio', 'creator': '@nova.creators', 'category': 'Art', 'tag': 'CREATE', 'colors': 'purple'},
     {'title': 'Street moments', 'creator': '@urban.frames', 'category': 'Photography', 'tag': 'FRAME', 'colors': 'pink'},
@@ -412,6 +419,46 @@ class _ExplorePageState extends State<_ExplorePage> {
             const SizedBox(height: 4),
           ],
         )),
+      ),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Suggested creators', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            ..._creators.map((creator) {
+              final handle = creator['handle']!;
+              final isFollowing = _following.contains(handle);
+              return Container(
+                margin: const EdgeInsets.only(bottom: 9),
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(color: const Color(0xFF151827), borderRadius: BorderRadius.circular(15)),
+                child: Row(children: [
+                  CircleAvatar(radius: 23, backgroundColor: const Color(0xFF49327D), child: Text(creator['name']![0], style: const TextStyle(fontWeight: FontWeight.bold))),
+                  const SizedBox(width: 10),
+                  Expanded(child: InkWell(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _CreatorProfilePage(
+                      name: creator['name']!, handle: handle, bio: creator['bio']!,
+                      isFollowing: _following.contains(handle),
+                      onFollowChanged: (follow) => setState(() { if (follow) { _following.add(handle); } else { _following.remove(handle); } }),
+                    ))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(creator['name']!, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Text(handle, style: const TextStyle(fontSize: 11, color: Colors.white60)),
+                      Text(creator['bio']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                    ]),
+                  )),
+                  const SizedBox(width: 8),
+                  SizedBox(height: 34, child: FilledButton(
+                    onPressed: () => setState(() { if (isFollowing) { _following.remove(handle); } else { _following.add(handle); } }),
+                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 13), backgroundColor: isFollowing ? const Color(0xFF29243A) : const Color(0xFF7650C8)),
+                    child: Text(isFollowing ? 'Following' : 'Follow', style: const TextStyle(fontSize: 11)),
+                  )),
+                ]),
+              );
+            }),
+          ]),
+        ),
       ),
       if (filtered.isEmpty)
         const SliverFillRemaining(hasScrollBody: false, child: Center(child: Text('No results found. Try another search.')))
@@ -475,6 +522,53 @@ class _ExplorePageState extends State<_ExplorePage> {
         ),
     ]);
   }
+}
+
+
+class _CreatorProfilePage extends StatefulWidget {
+  const _CreatorProfilePage({required this.name, required this.handle, required this.bio, required this.isFollowing, required this.onFollowChanged});
+  final String name, handle, bio;
+  final bool isFollowing;
+  final ValueChanged<bool> onFollowChanged;
+  @override
+  State<_CreatorProfilePage> createState() => _CreatorProfilePageState();
+}
+class _CreatorProfilePageState extends State<_CreatorProfilePage> {
+  late bool _following = widget.isFollowing;
+  void _toggleFollow() {
+    setState(() => _following = !_following);
+    widget.onFollowChanged(_following);
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Creator profile')),
+    body: ListView(padding: const EdgeInsets.all(22), children: [
+      const SizedBox(height: 18),
+      Center(child: CircleAvatar(radius: 48, backgroundColor: const Color(0xFF49327D), child: Text(widget.name[0], style: const TextStyle(fontSize: 38, fontWeight: FontWeight.bold)))),
+      const SizedBox(height: 14),
+      Center(child: Text(widget.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+      const SizedBox(height: 4),
+      Center(child: Text(widget.handle, style: const TextStyle(color: Colors.white60))),
+      const SizedBox(height: 12),
+      Center(child: Text(widget.bio, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
+      const SizedBox(height: 22),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: const [
+        _ProfileStat(value: '12', label: 'Posts'),
+        _ProfileStat(value: '1.2K', label: 'Followers'),
+        _ProfileStat(value: '340', label: 'Following'),
+      ]),
+      const SizedBox(height: 22),
+      FilledButton.icon(onPressed: _toggleFollow, icon: Icon(_following ? Icons.check_rounded : Icons.person_add_alt_1_rounded), label: Text(_following ? 'Following' : 'Follow')),
+      const SizedBox(height: 24),
+      const Divider(color: Color(0xFF39304F)),
+      const SizedBox(height: 12),
+      const Text('Posts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 12),
+      Container(height: 150, decoration: BoxDecoration(color: const Color(0xFF151827), borderRadius: BorderRadius.circular(16)), child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.grid_on_rounded, size: 32, color: Colors.white54), SizedBox(height: 8), Text('Creator posts preview', style: TextStyle(color: Colors.white60))]))),
+      const SizedBox(height: 14),
+      const Text('Demo creator profile. Follow state is stored only while this screen is running; real accounts and follower counts need backend integration.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
+    ]),
+  );
 }
 
 class _CreatePostPage extends StatefulWidget {
