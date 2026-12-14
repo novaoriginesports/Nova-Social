@@ -73,7 +73,7 @@ jobs:
 
   release_apk:
     name: Build final NOVA release APK
-    if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true || startsWith(github.ref, 'refs/tags/v')
+    if: (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk]'))
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 40
