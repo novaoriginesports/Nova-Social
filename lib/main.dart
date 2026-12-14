@@ -15,6 +15,7 @@ import 'services/social_post_service.dart';
 import 'services/social_discovery_service.dart';
 import 'services/story_service.dart';
 import 'services/reel_service.dart';
+import 'design/nova_design.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,21 +47,38 @@ class _NovaSocialAppState extends State<NovaSocialApp> {
       theme: ThemeData(
         brightness: Brightness.light,
         scaffoldBackgroundColor: const Color(0xFFF5F5F7),
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF7650C8), brightness: Brightness.light),
-        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF5F5F7), foregroundColor: Color(0xFF1D1D1F)),
+        colorScheme: ColorScheme.fromSeed(seedColor: NovaColors.violet, brightness: Brightness.light),
         useMaterial3: true,
       ),
       darkTheme: ThemeData(
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF070A12),
-        cardColor: const Color(0xFF101827),
-        dividerColor: const Color(0xFF202B3D),
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF4D9CFF), brightness: Brightness.dark, surface: const Color(0xFF101827)).copyWith(primary: const Color(0xFF4D9CFF), secondary: const Color(0xFF9A7BFF), surface: const Color(0xFF101827)),
-        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF070A12), foregroundColor: Colors.white, elevation: 0, centerTitle: false, titleTextStyle: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Colors.white)),
+        fontFamily: 'Inter',
+        scaffoldBackgroundColor: NovaColors.obsidian,
+        canvasColor: NovaColors.obsidian,
+        cardColor: NovaColors.panel,
+        dividerColor: Colors.white.withOpacity(.08),
+        colorScheme: ColorScheme.fromSeed(seedColor: NovaColors.violet, brightness: Brightness.dark, surface: NovaColors.panel)
+          .copyWith(primary: NovaColors.violet, secondary: NovaColors.cyan, surface: NovaColors.panel),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.transparent, foregroundColor: Colors.white, elevation: 0,
+          centerTitle: false, titleTextStyle: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Colors.white),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true, fillColor: Colors.white.withOpacity(.045),
+          hintStyle: const TextStyle(color: NovaColors.muted, fontSize: 13),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 15),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: Colors.white.withOpacity(.08))),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: Colors.white.withOpacity(.08))),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: NovaColors.violet, width: 1.4)),
+        ),
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: const Color(0xFF1A1728), contentTextStyle: const TextStyle(color: Colors.white),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), behavior: SnackBarBehavior.floating,
+        ),
         navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: const Color(0xFF0B111D), indicatorColor: const Color(0xFF1A3558), elevation: 0, height: 68,
-          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(fontSize: 10, fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500, color: states.contains(WidgetState.selected) ? const Color(0xFF79B8FF) : Colors.white54)),
-          iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(color: states.contains(WidgetState.selected) ? const Color(0xFF79B8FF) : Colors.white54, size: 22)),
+          backgroundColor: NovaColors.panel, indicatorColor: NovaColors.violet.withOpacity(.20), elevation: 0, height: 68,
+          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(fontSize: 10, fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500, color: states.contains(WidgetState.selected) ? NovaColors.cyanBright : Colors.white54)),
+          iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(color: states.contains(WidgetState.selected) ? NovaColors.cyanBright : Colors.white54, size: 22)),
         ),
         useMaterial3: true,
       ),
@@ -140,49 +158,32 @@ class _SocialHomePageState extends State<SocialHomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF070A12),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         titleSpacing: 18,
-        title: Row(children: [
-          Container(width: 34, height: 34, decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), gradient: const LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF8D72FF)])), child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 22)),
-          const SizedBox(width: 10),
-          const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text('NOVA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2.1, fontSize: 18, height: 1)),
-            SizedBox(height: 3),
-            Text('SOCIAL', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 2.8, fontSize: 9, color: Color(0xFF79B8FF))),
-          ]),
-        ]),
+        title: const NovaBrand(compact: true),
         actions: [
-          IconButton(
-            tooltip: widget.isDark ? 'Switch to light theme' : 'Switch to dark theme',
-            onPressed: widget.onToggleTheme,
-            icon: Icon(widget.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
-          ),
-          IconButton(
-            tooltip: 'Messages',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatInboxPage())),
-            icon: const Icon(Icons.chat_bubble_outline_rounded),
-          ),
-          IconButton(
-            tooltip: 'Saved posts',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _SavedPostsPage(posts: List<Map<String, String>>.from(_savedPosts)))),
-            icon: const Icon(Icons.bookmark_border_rounded),
-          ),
-          NotificationBell(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsPage())),
-          ),
-          const SizedBox(width: 4),
+          IconButton(tooltip: widget.isDark ? 'Switch to light theme' : 'Switch to dark theme', onPressed: widget.onToggleTheme, icon: Icon(widget.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded, color: Colors.white70)),
+          IconButton(tooltip: 'Messages', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatInboxPage())), icon: const Icon(Icons.forum_outlined, color: Colors.white70)),
+          IconButton(tooltip: 'Saved posts', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _SavedPostsPage(posts: List<Map<String, String>>.from(_savedPosts)))), icon: const Icon(Icons.bookmark_border_rounded, color: Colors.white70)),
+          NotificationBell(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsPage()))),
+          const SizedBox(width: 5),
         ],
       ),
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 260), switchInCurve: Curves.easeOutCubic, switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, 0.018), end: Offset.zero).animate(animation), child: child)),
-        child: KeyedSubtree(key: ValueKey<int>(_tab), child: _buildTab()),
+      body: NovaBackdrop(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 320),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, .025), end: Offset.zero).animate(animation), child: child),
+          ),
+          child: KeyedSubtree(key: ValueKey<int>(_tab), child: _buildTab()),
+        ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab, labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-        onDestinationSelected: (value) => setState(() => _tab = value),
-        destinations: List.generate(_tabs.length, (index) => NavigationDestination(icon: Icon(_icons[index]), selectedIcon: Icon(_icons[index], size: 25), label: _tabs[index])),
-      ),
+      bottomNavigationBar: NovaBottomNav(selectedIndex: _tab, onSelected: (value) => setState(() => _tab = value)),
+
     );
   }
 
@@ -202,12 +203,9 @@ class _SocialHomePageState extends State<SocialHomePage> {
       onRefresh: _loadFeed,
       child: ListView(
         key: const PageStorageKey<String>('nova-home-feed'),
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
         children: [
-          const Padding(padding: EdgeInsets.fromLTRB(2, 8, 2, 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Your universe.', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.8)),
-            SizedBox(height: 4), Text('Posts from real NOVA members.', style: TextStyle(fontSize: 12, color: Colors.white54)),
-          ])),
+          const NovaSectionHeading(title: 'Your universe.', subtitle: 'A living feed from the NOVA community.'),
           Row(children: [
             ChoiceChip(
               label: const Text('For you'),
