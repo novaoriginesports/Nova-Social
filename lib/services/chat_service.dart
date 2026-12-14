@@ -84,7 +84,7 @@ class ChatService {
     required File image,
   }) async {
     final uid = currentUid;
-    final path = 'chats/$chatId/$uid-${DateTime.now().microsecondsSinceEpoch}.jpg';
+    final path = '$uid/chats/$chatId/${DateTime.now().microsecondsSinceEpoch}.jpg';
     await _client.storage.from('nova-posts').upload(path, image);
     final url = await _client.storage
         .from('nova-posts')
@@ -110,11 +110,11 @@ class ChatService {
     required String chatId,
   }) async {
     final uid = currentUid;
-    await _client.from('message_reads').insert({
+    await _client.from('message_reads').upsert({
       'message_id': messageId,
       'chat_id': chatId,
       'user_id': uid,
-    });
+    }, onConflict: 'message_id,user_id');
   }
 
   Stream<List<Map<String, dynamic>>> watchPresence(String userId) =>
@@ -157,6 +157,7 @@ class ChatService {
       if (mediaUrl != null) 'media_url': mediaUrl,
     });
 
+    // Migration 0008 grants members permission to update last_message_at only.
     await _client.from('chats').update({
       'last_message_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', chatId);
