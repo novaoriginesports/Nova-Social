@@ -7,11 +7,12 @@ import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/chat_service.dart';
+import '../design/nova_design.dart';
 
-const _chatBg = Color(0xFF070A12);
-const _chatCard = Color(0xFF101827);
-const _chatBlue = Color(0xFF79B8FF);
-const _chatPurple = Color(0xFF9A7BFF);
+const _chatBg = NovaColors.obsidian;
+const _chatCard = NovaColors.panel;
+const _chatBlue = NovaColors.cyanBright;
+const _chatPurple = NovaColors.violet;
 
 class ChatInboxPage extends StatefulWidget {
   const ChatInboxPage({super.key});
