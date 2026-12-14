@@ -214,6 +214,48 @@ class SocialPostService {
     return true;
   }
 
+  Future<Map<String, dynamic>> loadInteractionSummary(String postId) async {
+    final uid = _uid;
+    final likes = await _client.from('post_likes').select('user_id').eq('post_id', postId);
+    final comments = await _client.from('comments').select('id').eq('post_id', postId);
+    final likeRows = List<Map<String, dynamic>>.from(likes);
+    return {
+      'like_count': likeRows.length,
+      'comment_count': comments.length,
+      'liked_by_me': likeRows.any((row) => row['user_id'] == uid),
+    };
+  }
+
+  RealtimeChannel watchPostInteractions(
+    String postId,
+    void Function() onChanged,
+  ) {
+    return _client.channel('post-interactions-$postId')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'post_likes',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'post_id',
+          value: postId,
+        ),
+        callback: (_) => onChanged(),
+      )
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'comments',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'post_id',
+          value: postId,
+        ),
+        callback: (_) => onChanged(),
+      )
+      ..subscribe();
+  }
+
   Future<void> addComment(String postId, String body) async {
     final text = body.trim();
     if (text.isEmpty) return;
