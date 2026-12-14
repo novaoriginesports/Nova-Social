@@ -88,6 +88,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
   final List<Map<String, dynamic>> _posts = [];
   final SocialPostService _postService = SocialPostService();
   bool _feedLoading = true;
+  bool _followingFeed = false;
   String? _feedError;
 
   @override
@@ -99,7 +100,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
 
   Future<void> _loadFeed() async {
     try {
-      final rows = await _postService.loadFeed();
+      final rows = await _postService.loadFeed(followingOnly: _followingFeed);
       if (!mounted) return;
       setState(() { _posts..clear()..addAll(rows); _feedLoading = false; _feedError = null; });
     } catch (error) {
@@ -206,6 +207,28 @@ class _SocialHomePageState extends State<SocialHomePage> {
             Text('Your universe.', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.8)),
             SizedBox(height: 4), Text('Posts from real NOVA members.', style: TextStyle(fontSize: 12, color: Colors.white54)),
           ])),
+          Row(children: [
+            ChoiceChip(
+              label: const Text('For you'),
+              selected: !_followingFeed,
+              onSelected: (selected) {
+                if (!selected) return;
+                setState(() { _followingFeed = false; _feedLoading = true; });
+                _loadFeed();
+              },
+            ),
+            const SizedBox(width: 8),
+            ChoiceChip(
+              label: const Text('Following'),
+              selected: _followingFeed,
+              onSelected: (selected) {
+                if (!selected) return;
+                setState(() { _followingFeed = true; _feedLoading = true; });
+                _loadFeed();
+              },
+            ),
+          ]),
+          const SizedBox(height: 12),
           SizedBox(
             height: 104,
             child: ListView(
