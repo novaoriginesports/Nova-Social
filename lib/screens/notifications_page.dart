@@ -100,7 +100,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }).toList();
     return Scaffold(
       backgroundColor: _bg,
-      appBar: AppBar(backgroundColor: _bg, title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.w900)), actions: [
+      appBar: AppBar(backgroundColor: Colors.transparent, surfaceTintColor: Colors.transparent, title: const NovaBrand(compact: true), actions: [
         TextButton(onPressed: _busy || _unread == 0 ? null : _markAllRead, child: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Mark all read')),
         const SizedBox(width: 8),
       ]),
@@ -126,9 +126,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final kind = (item['kind'] ?? '').toString(); final read = item['is_read'] == true;
     return InkWell(onTap: () => _markRead(item), borderRadius: BorderRadius.circular(16), child: Container(
       margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(color: read ? _card : const Color(0xFF18243A), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withOpacity(.045))),
+      decoration: BoxDecoration(color: read ? Colors.white.withOpacity(.04) : NovaColors.violet.withOpacity(.13), borderRadius: BorderRadius.circular(19), border: Border.all(color: read ? Colors.white.withOpacity(.07) : NovaColors.violet.withOpacity(.35)), boxShadow: read ? const [] : [BoxShadow(color: NovaColors.violet.withOpacity(.08), blurRadius: 18)]),
       child: Row(children: [
-        CircleAvatar(radius: 24, backgroundColor: const Color(0xFF29395A), backgroundImage: avatar == null || avatar.isEmpty ? null : NetworkImage(avatar), child: avatar == null || avatar.isEmpty ? Text(name.isEmpty ? 'N' : name[0].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold)) : null),
+        Container(padding: const EdgeInsets.all(2), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: NovaColors.gradient)), child: CircleAvatar(radius: 22, backgroundColor: const Color(0xFF29395A), backgroundImage: avatar == null || avatar.isEmpty ? null : NetworkImage(avatar), child: avatar == null || avatar.isEmpty ? Text(name.isEmpty ? 'N' : name[0].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold)) : null)),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text.rich(TextSpan(children: [TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w800)), TextSpan(text: ' ' + _description(kind))])), const SizedBox(height: 5), Text(_timeAgo(item['created_at']), style: const TextStyle(fontSize: 11, color: Colors.white54))])),
         const SizedBox(width: 8), Icon(_icon(kind), color: _iconColor(kind), size: 21),
