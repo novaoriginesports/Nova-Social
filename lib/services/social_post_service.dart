@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class SocialPostService {
   SocialPostService({SupabaseClient? client}) : _client = client ?? Supabase.instance.client;
   final SupabaseClient _client;
+  static const _bucket = 'nova-posts';
+
   String get _uid {
     final id = _client.auth.currentUser?.id;
     if (id == null) throw StateError('Please sign in first.');
@@ -12,10 +14,19 @@ class SocialPostService {
 
   Future<List<Map<String, dynamic>>> loadFeed({int limit = 50}) async {
     final rows = await _client.from('posts')
-      .select('id,user_id,caption,media_url,media_type,created_at,profiles!posts_user_id_fkey(username,display_name,avatar_url)')
+      .select('id,user_id,caption,media_url,media_path,media_type,created_at,profiles!posts_user_id_fkey(username,display_name,avatar_url)')
       .order('created_at', ascending: false).limit(limit);
     final posts = List<Map<String, dynamic>>.from(rows);
     if (posts.isEmpty) return posts;
+
+    // nova-posts is private: resolve each stored object path to a fresh URL.
+    for (final post in posts) {
+      final path = post['media_path']?.toString();
+      if (path != null && path.isNotEmpty) {
+        post['media_url'] = await _client.storage.from(_bucket).createSignedUrl(path, 60 * 60);
+      }
+    }
+
     final ids = posts.map((p) => p['id'] as String).toList();
     final likes = await _client.from('post_likes').select('post_id,user_id').inFilter('post_id', ids);
     final comments = await _client.from('comments').select('post_id').inFilter('post_id', ids);
@@ -39,20 +50,30 @@ class SocialPostService {
 
   Future<void> createPost({required String caption, File? image}) async {
     final uid = _uid;
+    String? mediaPath;
     String? mediaUrl;
     var mediaType = 'text';
     if (image != null) {
-      final ext = image.path.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
-      final path = '$uid/posts/${DateTime.now().microsecondsSinceEpoch}.$ext';
-      await _client.storage.from('nova-posts').upload(path, image,
-        fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg'));
-      mediaUrl = _client.storage.from('nova-posts').getPublicUrl(path);
+      final ext = image.path.split('.').last.toLowerCase();
+      final safeExt = const {'jpg', 'jpeg', 'png', 'webp'}.contains(ext) ? ext : 'jpg';
+      final mime = safeExt == 'png' ? 'image/png' : safeExt == 'webp' ? 'image/webp' : 'image/jpeg';
+      mediaPath = '$uid/posts/${DateTime.now().microsecondsSinceEpoch}.$safeExt';
+      await _client.storage.from(_bucket).upload(mediaPath, image,
+        fileOptions: FileOptions(contentType: mime));
+      mediaUrl = await _client.storage.from(_bucket).createSignedUrl(mediaPath, 60 * 60);
       mediaType = 'image';
     }
-    await _client.from('posts').insert({
-      'user_id': uid, 'caption': caption.trim(),
-      'media_url': mediaUrl, 'media_type': mediaType,
-    });
+    try {
+      await _client.from('posts').insert({
+        'user_id': uid, 'caption': caption.trim(),
+        'media_url': mediaUrl, 'media_path': mediaPath, 'media_type': mediaType,
+      });
+    } catch (_) {
+      if (mediaPath != null) {
+        try { await _client.storage.from(_bucket).remove([mediaPath]); } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   Future<bool> toggleLike(String postId, bool currentlyLiked) async {
@@ -61,7 +82,11 @@ class SocialPostService {
       await _client.from('post_likes').delete().eq('post_id', postId).eq('user_id', uid);
       return false;
     }
-    await _client.from('post_likes').insert({'post_id': postId, 'user_id': uid});
+    await _client.from('post_likes').upsert(
+      {'post_id': postId, 'user_id': uid},
+      onConflict: 'post_id,user_id',
+      ignoreDuplicates: true,
+    );
     return true;
   }
 
