@@ -1550,6 +1550,8 @@ class _ProfilePageState extends State<_ProfilePage> {
   final UserProfileService _profileService = UserProfileService();
   final SocialPostService _insightsService = SocialPostService();
   Map<String, dynamic>? _creatorInsights;
+  List<Map<String, String>> _myPosts = [];
+  bool _myPostsLoading = true;
   bool _insightsLoading = true;
   int _followers = 0;
   int _following = 0;
@@ -1571,6 +1573,7 @@ class _ProfilePageState extends State<_ProfilePage> {
     super.initState();
     _loadCloudProfile();
     _loadCreatorInsights();
+    _loadMyPosts();
   }
 
   Future<void> _loadCloudProfile() async {
@@ -1608,6 +1611,28 @@ class _ProfilePageState extends State<_ProfilePage> {
       setState(() => _insightsLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Creator insights could not load: $error')),
+      );
+    }
+  }
+
+
+  Future<void> _loadMyPosts() async {
+    try {
+      final rows = await _insightsService.loadMyPosts();
+      if (!mounted) return;
+      setState(() {
+        _myPosts = rows.map((post) => <String, String>{
+          'caption': post['caption']?.toString() ?? '',
+          'imagePath': '',
+          'mediaUrl': post['media_url']?.toString() ?? '',
+        }).toList();
+        _myPostsLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _myPostsLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Your posts could not load: $error')),
       );
     }
   }
@@ -1852,7 +1877,7 @@ class _ProfilePageState extends State<_ProfilePage> {
             Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF9A7BFF)])), child: CircleAvatar(radius: 42, backgroundColor: const Color(0xFF13243B), backgroundImage: avatarImage, child: avatarImage == null ? const Icon(Icons.person_rounded, size: 44) : null)),
             Material(color: const Color(0xFF4D9CFF), shape: const CircleBorder(), child: InkWell(onTap: _changePhoto, customBorder: const CircleBorder(), child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.camera_alt_rounded, size: 14, color: Colors.white)))),
           ]),
-          const Spacer(), _ProfileStat(value: widget.posts.length.toString(), label: 'POSTS'), const SizedBox(width: 18), _ProfileStat(value: _followers.toString(), label: 'FOLLOWERS'), const SizedBox(width: 18), _ProfileStat(value: _following.toString(), label: 'FOLLOWING'),
+          const Spacer(), _ProfileStat(value: _myPosts.length.toString(), label: 'POSTS'), const SizedBox(width: 18), _ProfileStat(value: _followers.toString(), label: 'FOLLOWERS'), const SizedBox(width: 18), _ProfileStat(value: _following.toString(), label: 'FOLLOWING'),
         ]),
         const SizedBox(height: 18),
         Row(children: [Flexible(child: Text(_name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: -0.4))), if (_creatorMode) ...[const SizedBox(width: 7), const Icon(Icons.verified_rounded, size: 17, color: Color(0xFF79B8FF))]]),
@@ -1872,15 +1897,17 @@ class _ProfilePageState extends State<_ProfilePage> {
         onRefresh: _loadCreatorInsights,
       ),
       const SizedBox(height: 24),
-      Row(children: [const Expanded(child: Text('Your posts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))), Text(widget.posts.length.toString() + ' ITEMS', style: const TextStyle(fontSize: 9, letterSpacing: 1.2, color: Colors.white54, fontWeight: FontWeight.w800))]),
+      Row(children: [const Expanded(child: Text('Your posts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))), Text(_myPosts.length.toString() + ' ITEMS', style: const TextStyle(fontSize: 9, letterSpacing: 1.2, color: Colors.white54, fontWeight: FontWeight.w800))]),
       const SizedBox(height: 13),
-      if (widget.posts.isEmpty)
+      if (_myPostsLoading)
+        const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+      else if (_myPosts.isEmpty)
         Container(padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 18), decoration: BoxDecoration(color: const Color(0xFF101827), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF1D2A3C))), child: const Column(children: [
           Icon(Icons.grid_on_rounded, size: 34, color: Color(0xFF79B8FF)), SizedBox(height: 12), Text('Your story starts here', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)), SizedBox(height: 5), Text('Share a moment and it will appear on your profile.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 12)),
         ]))
       else
-        GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: widget.posts.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 6, mainAxisSpacing: 6), itemBuilder: (context, index) {
-          final post = widget.posts[index]; final path = post['imagePath'] ?? ''; final media = post['mediaUrl'] ?? '';
+        GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: _myPosts.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 6, mainAxisSpacing: 6), itemBuilder: (context, index) {
+          final post = _myPosts[index]; final path = post['imagePath'] ?? ''; final media = post['mediaUrl'] ?? '';
           return ClipRRect(borderRadius: BorderRadius.circular(13), child: path.isNotEmpty && File(path).existsSync() ? Image.file(File(path), fit: BoxFit.cover) : media.isNotEmpty ? Image.network(media, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: NovaColors.panel, child: const Icon(Icons.broken_image_outlined, color: NovaColors.cyanBright))) : Container(color: NovaColors.panel, child: const Icon(Icons.image_outlined, color: NovaColors.cyanBright)));
         }),
       if (_profileLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
