@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../design/nova_design.dart';
 
-const _bg = Color(0xFF070A12);
-const _card = Color(0xFF101827);
-const _blue = Color(0xFF79B8FF);
-const _purple = Color(0xFF9A7BFF);
+const _bg = NovaColors.obsidian;
+const _card = NovaColors.panel;
+const _blue = NovaColors.cyanBright;
+const _purple = NovaColors.violet;
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
