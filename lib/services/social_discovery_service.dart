@@ -12,52 +12,37 @@ class SocialDiscoveryService {
     return id;
   }
 
-  Future<List<Map<String, dynamic>>> loadPeople({int limit = 100}) async {
-    final profiles = await _client
-        .from('profiles')
-        .select('id,username,display_name,bio,avatar_url,created_at')
-        .neq('id', _uid)
-        .order('created_at', ascending: false)
-        .limit(limit);
-    final rows = List<Map<String, dynamic>>.from(profiles);
-    if (rows.isEmpty) return rows;
-
-    final follows = await _client
-        .from('follows')
-        .select('follower_id,following_id');
-    final followerCounts = <String, int>{};
-    final followingIds = <String>{};
-    for (final relation in follows) {
-      final target = relation['following_id'] as String;
-      followerCounts[target] = (followerCounts[target] ?? 0) + 1;
-      if (relation['follower_id'] == _uid) {
-        followingIds.add(target);
-      }
-    }
-    return rows.map((person) {
-      final id = person['id'] as String;
-      return {
-        ...person,
-        'follower_count': followerCounts[id] ?? 0,
-        'is_following': followingIds.contains(id),
-      };
-    }).toList();
+  /// Loads a bounded page of creators with viewer-specific follow state.
+  /// Counts and follow state are calculated in Postgres, not by downloading
+  /// the complete follows table to the phone.
+  Future<List<Map<String, dynamic>>> loadPeople({
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    _uid; // Enforce authenticated access before calling the RPC.
+    final rows = await _client.rpc('nova_discover_people', params: {
+      'p_limit': limit.clamp(1, 100),
+      'p_offset': offset < 0 ? 0 : offset,
+    });
+    return List<Map<String, dynamic>>.from(rows);
   }
 
+  /// Idempotent follow/unfollow so repeated taps or retries do not create
+  /// duplicate-key failures.
   Future<void> setFollowing(String targetUserId, bool follow) async {
-    if (targetUserId == _uid) {
+    final uid = _uid;
+    if (targetUserId == uid) {
       throw StateError('You cannot follow your own account.');
     }
     if (follow) {
-      await _client.from('follows').insert({
-        'follower_id': _uid,
+      await _client.from('follows').upsert({
+        'follower_id': uid,
         'following_id': targetUserId,
-      });
+      }, onConflict: 'follower_id,following_id', ignoreDuplicates: true);
     } else {
-      await _client
-          .from('follows')
+      await _client.from('follows')
           .delete()
-          .eq('follower_id', _uid)
+          .eq('follower_id', uid)
           .eq('following_id', targetUserId);
     }
   }
