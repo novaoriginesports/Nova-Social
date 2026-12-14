@@ -1835,7 +1835,7 @@ class _ProfileStat extends StatelessWidget {
   final String label;
   @override
   Widget build(BuildContext context) => Column(children: [
-    Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+    NovaAnimatedNumber(value: int.tryParse(value) ?? 0, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white, fontFeatures: [FontFeature.tabularFigures()])),
     const SizedBox(height: 3),
     Text(label, style: const TextStyle(fontSize: 11, color: Colors.white60)),
   ]);
