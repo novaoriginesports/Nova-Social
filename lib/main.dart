@@ -2167,7 +2167,37 @@ class _CloudPostCardState extends State<_CloudPostCard> {
               : ListView(children: rows.map((row) {
                 final profile = row['profiles'] as Map<String, dynamic>? ?? {};
                 final name = (profile['display_name'] ?? profile['username'] ?? 'NOVA member').toString();
-                return ListTile(leading: const CircleAvatar(child: Icon(Icons.person)), title: Text(name), subtitle: Text(row['body']?.toString() ?? ''));
+                final isMine = row['user_id']?.toString() == widget.service.currentUserId;
+                return ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.person)),
+                  title: Text(name),
+                  subtitle: Text(row['body']?.toString() ?? ''),
+                  trailing: isMine ? IconButton(
+                    tooltip: 'Delete your comment',
+                    icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54, size: 19),
+                    onPressed: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('Delete comment?'),
+                          content: const Text('This comment will be removed.'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+                            TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true) return;
+                      try {
+                        await widget.service.deleteComment(row['id'].toString());
+                        final refreshed = await widget.service.loadComments(widget.post['id'].toString());
+                        update(() { rows = refreshed; _comments = refreshed.length; });
+                      } catch (error) {
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Delete failed: $error')));
+                      }
+                    },
+                  ) : null,
+                );
               }).toList())),
             Row(children: [
               Expanded(child: TextField(controller: controller, decoration: const InputDecoration(hintText: 'Write a comment…'))),
