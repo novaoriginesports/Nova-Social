@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:ui' show FontFeature;
+import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -1924,10 +1924,16 @@ class _ProfilePageState extends State<_ProfilePage> {
         }
         return false;
       },
-      child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
+      child: Stack(children: [
+        Positioned.fill(child: IgnorePointer(child: Stack(children: [
+          Positioned(top: 18, left: -72, child: ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 58, sigmaY: 58), child: Container(width: 190, height: 190, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x668B5CF6))))),
+          Positioned(top: 270, right: -88, child: ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 64, sigmaY: 64), child: Container(width: 210, height: 210, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x4406B6D4))))),
+          Positioned(bottom: 80, left: 30, child: ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 70, sigmaY: 70), child: Container(width: 150, height: 150, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x338B5CF6))))),
+        ]))),
+        ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
       Transform.translate(
         offset: Offset(0, -(_profileScrollOffset * .055).clamp(0.0, 16.0)),
-        child: Container(padding: const EdgeInsets.fromLTRB(18, 20, 18, 18), decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF35166A), Color(0xFF15111F), Color(0xFF07516A)]), border: Border.all(color: const Color(0xFF29415E))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        child: ClipRRect(borderRadius: BorderRadius.circular(28), child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24), child: Container(padding: const EdgeInsets.fromLTRB(18, 20, 18, 18), decoration: BoxDecoration(borderRadius: BorderRadius.circular(28), color: Colors.white.withOpacity(.045), border: Border.all(color: Colors.white.withOpacity(.10)), boxShadow: [BoxShadow(color: const Color(0xFF8B5CF6).withOpacity(.10), blurRadius: 32, spreadRadius: -12)]), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Stack(alignment: Alignment.bottomRight, children: [
             Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF9A7BFF)])), child: CircleAvatar(radius: 42, backgroundColor: const Color(0xFF13243B), backgroundImage: avatarImage, child: avatarImage == null ? const Icon(Icons.person_rounded, size: 44) : null)),
@@ -1942,7 +1948,7 @@ class _ProfilePageState extends State<_ProfilePage> {
         if (_verificationRequested) const Padding(padding: EdgeInsets.only(top: 8), child: Row(children: [Icon(Icons.hourglass_top_rounded, size: 14, color: Colors.amber), SizedBox(width: 5), Text('Verification request preview', style: TextStyle(fontSize: 11, color: Colors.amber))])),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: FilledButton.icon(onPressed: _editProfile, icon: const Icon(Icons.edit_rounded, size: 16), label: const Text('Edit profile'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF367FCB), foregroundColor: Colors.white, minimumSize: const Size(0, 44)))),
+          Expanded(child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF06B6D4)]), boxShadow: [BoxShadow(color: const Color(0xFF8B5CF6).withOpacity(.28), blurRadius: 20, offset: const Offset(0, 7)), BoxShadow(color: const Color(0xFF06B6D4).withOpacity(.16), blurRadius: 18, offset: const Offset(0, 2))]), child: Material(color: Colors.transparent, child: InkWell(onTap: _editProfile, borderRadius: BorderRadius.circular(14), child: const SizedBox(height: 46, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.edit_rounded, size: 16), SizedBox(width: 8), Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: .2))])))))),
           const SizedBox(width: 9), OutlinedButton(onPressed: _openSettings, style: OutlinedButton.styleFrom(minimumSize: const Size(48, 44), side: const BorderSide(color: Color(0xFF49617F))), child: const Icon(Icons.tune_rounded)),
         ]),
       ]))),
@@ -1968,7 +1974,8 @@ class _ProfilePageState extends State<_ProfilePage> {
         }),
       if (_profileLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
       const SizedBox(height: 16), const Text('Your profile details and avatar sync with your NOVA account.', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.white38)),
-    ]),
+        ]),
+      ]),
     );
   }
 
@@ -2023,33 +2030,15 @@ class _CreatorInsightsPanel extends StatelessWidget {
     final comments = (insights!['comments'] as num?)?.toInt() ?? 0;
     final top = insights!['top_post'] as Map<String, dynamic>?;
     Widget metric(String label, int value, IconData icon, Color color) {
-      return Expanded(child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 13),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(.045),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withOpacity(.07)),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: color, size: 17),
-          const SizedBox(height: 9),
-          Text(value.toString(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, fontFeatures: [FontFeature.tabularFigures()])),
-          const SizedBox(height: 2),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white54)),
-        ]),
-      ));
+      return Expanded(child: _CreatorMetricCard(label: label, value: value, icon: icon, color: color));
     }
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(23),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF21183B), Color(0xFF101827), Color(0xFF102B38)],
-        ),
-        border: Border.all(color: const Color(0xFF39415F)),
+        color: const Color(0xCC0B0D18),
+        border: Border.all(color: Colors.white.withOpacity(.10)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -2104,13 +2093,54 @@ class _CreatorInsightsPanel extends StatelessWidget {
   }
 }
 
+
+class _CreatorMetricCard extends StatefulWidget {
+  const _CreatorMetricCard({required this.label, required this.value, required this.icon, required this.color});
+  final String label;
+  final int value;
+  final IconData icon;
+  final Color color;
+
+  @override
+  State<_CreatorMetricCard> createState() => _CreatorMetricCardState();
+}
+
+class _CreatorMetricCardState extends State<_CreatorMetricCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _hovered = true),
+    onExit: (_) => setState(() => _hovered = false),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 190),
+      curve: Curves.easeOutCubic,
+      transform: Matrix4.translationValues(0, _hovered ? -4 : 0, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 13),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(_hovered ? .075 : .045),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: widget.color.withOpacity(_hovered ? .34 : .15)),
+        boxShadow: _hovered ? [BoxShadow(color: widget.color.withOpacity(.12), blurRadius: 18, spreadRadius: -5)] : const [],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(widget.icon, color: widget.color, size: 17),
+        const SizedBox(height: 9),
+        Text(widget.value.toString(), style: const TextStyle(fontFamily: 'monospace', fontSize: 19, fontWeight: FontWeight.w900, fontFeatures: [FontFeature.tabularFigures()])),
+        const SizedBox(height: 2),
+        Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Colors.white60)),
+      ]),
+    ),
+  );
+}
+
 class _ProfileStat extends StatelessWidget {
   const _ProfileStat({required this.value, required this.label});
   final String value;
   final String label;
   @override
   Widget build(BuildContext context) => Column(children: [
-    NovaAnimatedNumber(value: int.tryParse(value) ?? 0, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white, fontFeatures: [FontFeature.tabularFigures()])),
+    NovaAnimatedNumber(value: int.tryParse(value) ?? 0, style: const TextStyle(fontFamily: 'monospace', fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white, fontFeatures: [FontFeature.tabularFigures()])),
     const SizedBox(height: 3),
     Text(label, style: const TextStyle(fontSize: 11, color: Colors.white60)),
   ]);
