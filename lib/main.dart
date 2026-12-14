@@ -1819,8 +1819,8 @@ class _ProfilePageState extends State<_ProfilePage> {
         ]))
       else
         GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: widget.posts.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 6, mainAxisSpacing: 6), itemBuilder: (context, index) {
-          final post = widget.posts[index]; final path = post['imagePath'] ?? '';
-          return ClipRRect(borderRadius: BorderRadius.circular(12), child: path.isNotEmpty && File(path).existsSync() ? Image.file(File(path), fit: BoxFit.cover) : Container(color: const Color(0xFF18263A), child: const Icon(Icons.image_outlined, color: Color(0xFF79B8FF))));
+          final post = widget.posts[index]; final path = post['imagePath'] ?? ''; final media = post['mediaUrl'] ?? '';
+          return ClipRRect(borderRadius: BorderRadius.circular(13), child: path.isNotEmpty && File(path).existsSync() ? Image.file(File(path), fit: BoxFit.cover) : media.isNotEmpty ? Image.network(media, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: NovaColors.panel, child: const Icon(Icons.broken_image_outlined, color: NovaColors.cyanBright))) : Container(color: NovaColors.panel, child: const Icon(Icons.image_outlined, color: NovaColors.cyanBright)));
         }),
       if (_profileLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
       const SizedBox(height: 16), const Text('Your profile details and avatar sync with your NOVA account.', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.white38)),
