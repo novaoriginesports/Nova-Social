@@ -1548,6 +1548,9 @@ class _ProfilePageState extends State<_ProfilePage> {
   bool _profileLoading = true;
   double _profileScrollOffset = 0;
   final UserProfileService _profileService = UserProfileService();
+  final SocialPostService _insightsService = SocialPostService();
+  Map<String, dynamic>? _creatorInsights;
+  bool _insightsLoading = true;
   int _followers = 0;
   int _following = 0;
   bool _privateAccount = false;
@@ -1567,6 +1570,7 @@ class _ProfilePageState extends State<_ProfilePage> {
   void initState() {
     super.initState();
     _loadCloudProfile();
+    _loadCreatorInsights();
   }
 
   Future<void> _loadCloudProfile() async {
@@ -1586,6 +1590,25 @@ class _ProfilePageState extends State<_ProfilePage> {
         setState(() => _profileLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Profile sync failed: $error')));
       }
+    }
+  }
+
+  Future<void> _loadCreatorInsights() async {
+    try {
+      final data = await _insightsService.loadCreatorInsights();
+      if (!mounted) return;
+      setState(() {
+        _creatorInsights = data;
+        _insightsLoading = false;
+        _followers = (data['followers'] as num?)?.toInt() ?? 0;
+        _following = (data['following'] as num?)?.toInt() ?? 0;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _insightsLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Creator insights could not load: $error')),
+      );
     }
   }
 
@@ -1842,6 +1865,12 @@ class _ProfilePageState extends State<_ProfilePage> {
           const SizedBox(width: 9), OutlinedButton(onPressed: _openSettings, style: OutlinedButton.styleFrom(minimumSize: const Size(48, 44), side: const BorderSide(color: Color(0xFF49617F))), child: const Icon(Icons.tune_rounded)),
         ]),
       ]))),
+      const SizedBox(height: 18),
+      _CreatorInsightsPanel(
+        insights: _creatorInsights,
+        loading: _insightsLoading,
+        onRefresh: _loadCreatorInsights,
+      ),
       const SizedBox(height: 24),
       Row(children: [const Expanded(child: Text('Your posts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))), Text(widget.posts.length.toString() + ' ITEMS', style: const TextStyle(fontSize: 9, letterSpacing: 1.2, color: Colors.white54, fontWeight: FontWeight.w800))]),
       const SizedBox(height: 13),
@@ -1860,6 +1889,136 @@ class _ProfilePageState extends State<_ProfilePage> {
     );
   }
 
+}
+
+class _CreatorInsightsPanel extends StatelessWidget {
+  const _CreatorInsightsPanel({
+    required this.insights,
+    required this.loading,
+    required this.onRefresh,
+  });
+
+  final Map<String, dynamic>? insights;
+  final bool loading;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFF101827),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0xFF29334A)),
+        ),
+        child: const Row(children: [
+          SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+          SizedBox(width: 12),
+          Text('Loading creator insights…', style: TextStyle(color: Colors.white70)),
+        ]),
+      );
+    }
+    if (insights == null) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF101827),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0xFF29334A)),
+        ),
+        child: Row(children: [
+          const Expanded(child: Text('Creator insights are unavailable right now.', style: TextStyle(color: Colors.white70))),
+          IconButton(onPressed: onRefresh, icon: const Icon(Icons.refresh_rounded)),
+        ]),
+      );
+    }
+
+    final posts = (insights!['posts'] as num?)?.toInt() ?? 0;
+    final followers = (insights!['followers'] as num?)?.toInt() ?? 0;
+    final likes = (insights!['likes'] as num?)?.toInt() ?? 0;
+    final comments = (insights!['comments'] as num?)?.toInt() ?? 0;
+    final top = insights!['top_post'] as Map<String, dynamic>?;
+    Widget metric(String label, int value, IconData icon, Color color) {
+      return Expanded(child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 13),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(.045),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withOpacity(.07)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: color, size: 17),
+          const SizedBox(height: 9),
+          Text(value.toString(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, fontFeatures: [FontFeature.tabularFigures()])),
+          const SizedBox(height: 2),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+        ]),
+      ));
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(23),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF21183B), Color(0xFF101827), Color(0xFF102B38)],
+        ),
+        border: Border.all(color: const Color(0xFF39415F)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('CREATOR STUDIO', style: TextStyle(fontSize: 9, letterSpacing: 1.7, color: Color(0xFF8EDFFF), fontWeight: FontWeight.w900)),
+            SizedBox(height: 4),
+            Text('Your performance', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          ])),
+          IconButton(tooltip: 'Refresh insights', onPressed: onRefresh, icon: const Icon(Icons.refresh_rounded, color: Colors.white70)),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          metric('Posts', posts, Icons.grid_view_rounded, const Color(0xFF8EDFFF)),
+          const SizedBox(width: 8),
+          metric('Followers', followers, Icons.people_alt_outlined, const Color(0xFFB69CFF)),
+          const SizedBox(width: 8),
+          metric('Likes', likes, Icons.favorite_border_rounded, const Color(0xFFFF7DAE)),
+          const SizedBox(width: 8),
+          metric('Comments', comments, Icons.mode_comment_outlined, const Color(0xFF8EDFFF)),
+        ]),
+        const SizedBox(height: 13),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(color: Colors.black.withOpacity(.18), borderRadius: BorderRadius.circular(16)),
+          child: top == null
+              ? const Row(children: [
+                  Icon(Icons.auto_awesome_outlined, color: Color(0xFF8EDFFF), size: 19),
+                  SizedBox(width: 9),
+                  Expanded(child: Text('Publish your first post to see your top performer.', style: TextStyle(fontSize: 11, color: Colors.white70))),
+                ])
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('TOP PERFORMING POST', style: TextStyle(fontSize: 9, letterSpacing: 1.2, color: Color(0xFF8EDFFF), fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 6),
+                  Text(
+                    (top['caption'] as String).isEmpty ? 'Untitled post' : top['caption'] as String,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    '${top['likes']} likes  ·  ${top['comments']} comments  ·  ${top['interactions']} interactions',
+                    style: const TextStyle(fontSize: 10, color: Colors.white60),
+                  ),
+                ]),
+        ),
+        const SizedBox(height: 8),
+        const Text('Live totals from your NOVA posts, follows, likes and comments. Reach and impressions are not tracked yet.', style: TextStyle(fontSize: 9, color: Colors.white38, height: 1.35)),
+      ]),
+    );
+  }
 }
 
 class _ProfileStat extends StatelessWidget {
