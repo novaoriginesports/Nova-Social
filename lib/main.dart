@@ -931,8 +931,9 @@ class _StoryBubble extends StatelessWidget {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFFEC4899)]),
-                border: Border.all(color: const Color(0xFF8B5CF6), width: 1),
+                gradient: const LinearGradient(colors: NovaColors.gradient),
+                boxShadow: [BoxShadow(color: NovaColors.violet.withOpacity(.28), blurRadius: 14, spreadRadius: 1)],
+                border: Border.all(color: NovaColors.cyan.withOpacity(.45), width: 1),
               ),
               child: CircleAvatar(
                 radius: 28,
@@ -1354,6 +1355,8 @@ class _ReelsPageState extends State<_ReelsPage> {
   int _index = 0;
   bool _loading = true;
   bool _uploading = false;
+  bool _muted = false;
+  bool _showPlaybackHint = false;
   String? _error;
   @override
   void initState() { super.initState(); _loadReels(); }
@@ -1381,7 +1384,7 @@ class _ReelsPageState extends State<_ReelsPage> {
     try {
       await next.initialize();
       if (!mounted) { await next.dispose(); return; }
-      next.setLooping(true); await next.play();
+      next.setLooping(true); await next.setVolume(_muted ? 0 : 1); await next.play();
       setState(() => _video = next);
     } catch (error) {
       await next.dispose();
@@ -1467,7 +1470,7 @@ class _ReelsPageState extends State<_ReelsPage> {
       else
         PageView.builder(
           controller: _pages, scrollDirection: Axis.vertical, itemCount: _reels.length,
-          onPageChanged: (index) { setState(() => _index = index); _loadVideo(index); },
+          onPageChanged: (index) { setState(() { _index = index; _showPlaybackHint = false; }); _loadVideo(index); },
           itemBuilder: (context, index) {
             final reel = _reels[index];
             final author = Map<String, dynamic>.from(reel['profiles'] as Map? ?? {});
@@ -1477,32 +1480,34 @@ class _ReelsPageState extends State<_ReelsPage> {
             return Stack(fit: StackFit.expand, children: [
               if (video != null && video.value.isInitialized)
                 GestureDetector(
-                  onTap: () { video.value.isPlaying ? video.pause() : video.play(); setState(() {}); },
+                  onTap: () { video.value.isPlaying ? video.pause() : video.play(); setState(() => _showPlaybackHint = true); },
                   child: FittedBox(fit: BoxFit.cover, child: SizedBox(width: video.value.size.width, height: video.value.size.height, child: VideoPlayer(video))),
                 )
               else const ColoredBox(color: Color(0xFF080B12), child: Center(child: Icon(Icons.play_circle_outline, size: 58, color: Colors.white38))),
-              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x66000000), Colors.transparent, Color(0xCC000000)], stops: [0, .45, 1]))),
+              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x77000000), Colors.transparent, Color(0xDD000000)], stops: [0, .42, 1]))),
+              if (_showPlaybackHint) Center(child: IgnorePointer(child: TweenAnimationBuilder<double>(tween: Tween(begin: .55, end: 1), duration: const Duration(milliseconds: 260), builder: (_, scale, child) => Transform.scale(scale: scale, child: child), child: Container(width: 74, height: 74, decoration: BoxDecoration(color: Colors.black.withOpacity(.42), shape: BoxShape.circle, border: Border.all(color: Colors.white24)), child: Icon(video?.value.isPlaying == true ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 42, color: Colors.white))))),
               Positioned(left: 16, right: 82, bottom: 34, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  CircleAvatar(radius: 17, backgroundImage: author['avatar_url'] == null ? null : NetworkImage(author['avatar_url'].toString()), child: author['avatar_url'] == null ? const Icon(Icons.person, size: 17) : null),
+                  Container(padding: const EdgeInsets.all(2), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: NovaColors.gradient)), child: CircleAvatar(radius: 17, backgroundImage: author['avatar_url'] == null ? null : NetworkImage(author['avatar_url'].toString()), child: author['avatar_url'] == null ? const Icon(Icons.person, size: 17) : null)),
                   const SizedBox(width: 9), Text('@$username', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                 ]),
                 if (caption.isNotEmpty) ...[const SizedBox(height: 10), Text(caption, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.3))],
               ])),
               Positioned(right: 12, bottom: 42, child: Column(children: [
-                IconButton(onPressed: () => _toggleLike(reel), icon: Icon(reel['liked_by_me'] == true ? Icons.favorite : Icons.favorite_border, color: reel['liked_by_me'] == true ? Colors.pinkAccent : Colors.white, size: 32)),
+                AnimatedScale(scale: reel['liked_by_me'] == true ? 1.16 : 1, duration: const Duration(milliseconds: 180), curve: Curves.easeOutBack, child: IconButton(onPressed: () => _toggleLike(reel), icon: Icon(reel['liked_by_me'] == true ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: reel['liked_by_me'] == true ? NovaColors.pink : Colors.white, size: 32))),
                 Text((reel['like_count'] ?? 0).toString(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 15),
                 IconButton(onPressed: () => _comment(reel), icon: const Icon(Icons.mode_comment_outlined, color: Colors.white, size: 29)),
                 Text((reel['comment_count'] ?? 0).toString(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
               ])),
               if (video != null && video.value.isInitialized)
-                Positioned(left: 0, right: 0, bottom: 0, child: VideoProgressIndicator(video, allowScrubbing: true, colors: const VideoProgressColors(playedColor: Color(0xFF79B8FF), bufferedColor: Colors.white30, backgroundColor: Colors.white12))),
+                Positioned(left: 0, right: 0, bottom: 0, child: VideoProgressIndicator(video, allowScrubbing: true, colors: const VideoProgressColors(playedColor: NovaColors.cyanBright, bufferedColor: Colors.white30, backgroundColor: Colors.white12))),
             ]);
           },
         ),
       Positioned(top: 12, left: 16, right: 12, child: SafeArea(bottom: false, child: Row(children: [
         const Text('NOVA REELS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 1.8)), const Spacer(),
+        if (_reels.isNotEmpty) IconButton(tooltip: _muted ? 'Unmute' : 'Mute', onPressed: () async { setState(() => _muted = !_muted); await _video?.setVolume(_muted ? 0 : 1); }, icon: Icon(_muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white)),
         if (_uploading) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
         else IconButton(onPressed: _addReel, icon: const Icon(Icons.add_circle_outline_rounded, size: 29)),
       ]))),
