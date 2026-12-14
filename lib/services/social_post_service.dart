@@ -6,6 +6,8 @@ class SocialPostService {
   final SupabaseClient _client;
   static const _bucket = 'nova-posts';
 
+  String get currentUserId => _uid;
+
   String get _uid {
     final id = _client.auth.currentUser?.id;
     if (id == null) throw StateError('Please sign in first.');
@@ -216,6 +218,10 @@ class SocialPostService {
     final text = body.trim();
     if (text.isEmpty) return;
     await _client.from('comments').insert({'post_id': postId, 'user_id': _uid, 'body': text});
+  }
+
+  Future<void> deleteComment(String commentId) async {
+    await _client.from('comments').delete().eq('id', commentId).eq('user_id', _uid);
   }
 
   Future<List<Map<String, dynamic>>> loadComments(String postId) async {
