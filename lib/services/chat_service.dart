@@ -121,8 +121,9 @@ class ChatService {
     }
   }
 
-  Future<String> resolveMediaUrl(String path) =>
-      _client.storage.from('nova-posts').createSignedUrl(path, 60 * 60);
+  Future<String> resolveMediaUrl(String path) => path.startsWith('http')
+      ? Future.value(path)
+      : _client.storage.from('nova-posts').createSignedUrl(path, 60 * 60);
 
   Stream<List<Map<String, dynamic>>> watchReactions(String chatId) =>
       _client.from('message_reactions').stream(primaryKey: ['id']).eq('chat_id', chatId);
