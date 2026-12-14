@@ -193,7 +193,7 @@ class _SocialHomePageState extends State<SocialHomePage> {
     if (_tab == 2) return _CreatePostPage(onPublish: _publishPost);
     if (_tab == 3) return const _ReelsPage();
     if (_tab == 4) return _ProfilePage(posts: _posts.map((p) => {'caption': p['caption']?.toString() ?? '', 'imagePath': '', 'mediaUrl': p['media_url']?.toString() ?? ''}).toList());
-    if (_feedLoading) return const Center(child: CircularProgressIndicator());
+    if (_feedLoading) return ListView(padding: const EdgeInsets.all(16), children: const [NovaSkeleton(height: 46, radius: 18), SizedBox(height: 14), NovaSkeleton(height: 92, radius: 22), SizedBox(height: 14), NovaSkeleton(height: 280, radius: 24), SizedBox(height: 14), NovaSkeleton(height: 240, radius: 24)]);
     if (_feedError != null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
       const Icon(Icons.cloud_off_rounded, size: 42, color: Colors.white54),
       const SizedBox(height: 12), const Text('Could not load the NOVA feed.'),
@@ -558,7 +558,7 @@ class _ExplorePageState extends State<_ExplorePage> {
           if (_loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 70),
-              child: Center(child: CircularProgressIndicator()),
+              child: Column(children: const [NovaSkeleton(height: 82), SizedBox(height: 12), NovaSkeleton(height: 82), SizedBox(height: 12), NovaSkeleton(height: 82)]),
             )
           else if (_error != null)
             Padding(
@@ -1449,7 +1449,7 @@ class _ReelsPageState extends State<_ReelsPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const Padding(padding: EdgeInsets.all(18), child: Column(children: [NovaSkeleton(height: 190), SizedBox(height: 14), NovaSkeleton(height: 190)]));
     if (_error != null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
       const Icon(Icons.cloud_off_rounded, size: 44, color: Colors.white54), const SizedBox(height: 10),
       const Text('Reels could not load'), const SizedBox(height: 6),
