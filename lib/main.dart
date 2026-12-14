@@ -1357,6 +1357,7 @@ class _ReelsPageState extends State<_ReelsPage> {
   bool _uploading = false;
   bool _muted = false;
   bool _showPlaybackHint = false;
+  int _hintToken = 0;
   String? _error;
   @override
   void initState() { super.initState(); _loadReels(); }
@@ -1470,7 +1471,7 @@ class _ReelsPageState extends State<_ReelsPage> {
       else
         PageView.builder(
           controller: _pages, scrollDirection: Axis.vertical, itemCount: _reels.length,
-          onPageChanged: (index) { setState(() { _index = index; _showPlaybackHint = false; }); _loadVideo(index); },
+          onPageChanged: (index) { _hintToken++; setState(() { _index = index; _showPlaybackHint = false; }); _loadVideo(index); },
           itemBuilder: (context, index) {
             final reel = _reels[index];
             final author = Map<String, dynamic>.from(reel['profiles'] as Map? ?? {});
@@ -1480,7 +1481,13 @@ class _ReelsPageState extends State<_ReelsPage> {
             return Stack(fit: StackFit.expand, children: [
               if (video != null && video.value.isInitialized)
                 GestureDetector(
-                  onTap: () { video.value.isPlaying ? video.pause() : video.play(); setState(() => _showPlaybackHint = true); },
+                  onTap: () async {
+                    if (video.value.isPlaying) { await video.pause(); } else { await video.play(); }
+                    final token = ++_hintToken;
+                    if (mounted) setState(() => _showPlaybackHint = true);
+                    await Future.delayed(const Duration(milliseconds: 720));
+                    if (mounted && token == _hintToken) setState(() => _showPlaybackHint = false);
+                  },
                   child: FittedBox(fit: BoxFit.cover, child: SizedBox(width: video.value.size.width, height: video.value.size.height, child: VideoPlayer(video))),
                 )
               else const ColoredBox(color: Color(0xFF080B12), child: Center(child: Icon(Icons.play_circle_outline, size: 58, color: Colors.white38))),
