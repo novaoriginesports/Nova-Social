@@ -544,16 +544,15 @@ class _ExplorePageState extends State<_ExplorePage> {
                       icon: const Icon(Icons.close_rounded),
                     ),
               filled: true,
-              fillColor: const Color(0xFF151827),
+              fillColor: Colors.white.withOpacity(.045),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none,
+                borderRadius: BorderRadius.circular(18),
+                borderSide: BorderSide(color: Colors.white.withOpacity(.08)),
               ),
             ),
           ),
           const SizedBox(height: 20),
-          const Text('People to discover',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const NovaSectionHeading(title: 'People to discover', subtitle: 'Find your next creative connection.'),
           const SizedBox(height: 10),
           if (_loading)
             const Padding(
@@ -1261,7 +1260,7 @@ class _PostCardState extends State<_PostCard> {
           child: widget.imagePath != null && widget.imagePath!.isNotEmpty
             ? ClipRRect(borderRadius: BorderRadius.circular(17), child: Image.file(File(widget.imagePath!), width: double.infinity, height: 224, fit: BoxFit.cover))
             : Stack(children: [
-                Positioned(right: -18, top: -28, child: Container(width: 150, height: 150, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF4D9CFF).withOpacity(0.13)))),
+                Positioned(right: -18, top: -28, child: Container(width: 150, height: 150, decoration: BoxDecoration(shape: BoxShape.circle, color: NovaColors.violet.withOpacity(0.13)))),
                 Positioned(left: 18, bottom: 15, child: Text('NOVA / ' + widget.tag, style: const TextStyle(fontSize: 10, color: Colors.white54, letterSpacing: 2, fontWeight: FontWeight.w800))),
                 Center(child: Text(widget.tag, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 4, color: Colors.white))),
               ]),
@@ -1792,7 +1791,7 @@ class _ProfilePageState extends State<_ProfilePage> {
     final avatar = _avatarPath;
     final ImageProvider? avatarImage = avatar != null ? FileImage(File(avatar)) : (_avatarUrl != null && _avatarUrl!.isNotEmpty ? NetworkImage(_avatarUrl!) : null) as ImageProvider?;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
-      Container(padding: const EdgeInsets.fromLTRB(18, 20, 18, 18), decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF142C49), Color(0xFF15182B), Color(0xFF241B3D)]), border: Border.all(color: const Color(0xFF29415E))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(padding: const EdgeInsets.fromLTRB(18, 20, 18, 18), decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF35166A), Color(0xFF15111F), Color(0xFF07516A)]), border: Border.all(color: const Color(0xFF29415E))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Stack(alignment: Alignment.bottomRight, children: [
             Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF9A7BFF)])), child: CircleAvatar(radius: 42, backgroundColor: const Color(0xFF13243B), backgroundImage: avatarImage, child: avatarImage == null ? const Icon(Icons.person_rounded, size: 44) : null)),
@@ -1924,32 +1923,29 @@ class _CloudPostCardState extends State<_CloudPostCard> {
     final caption = widget.post['caption']?.toString() ?? '';
     final mediaUrl = widget.post['media_url']?.toString() ?? '';
     final avatar = profile['avatar_url']?.toString() ?? '';
-    return Container(
-      decoration: BoxDecoration(color: const Color(0xFF101827), borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFF1D2A3C))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ListTile(
-          leading: CircleAvatar(backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null, child: avatar.isEmpty ? const Icon(Icons.person) : null),
+    return NovaGlassCard(padding: EdgeInsets.zero, radius: 24, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.only(top: 5), child: ListTile(
+          leading: Container(padding: const EdgeInsets.all(2), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: NovaColors.gradient)), child: CircleAvatar(backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null, child: avatar.isEmpty ? const Icon(Icons.person) : null)),
           title: Text(username, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
           subtitle: const Text('NOVA MEMBER', style: TextStyle(fontSize: 9, letterSpacing: 1, color: Colors.white54)),
-          trailing: const Icon(Icons.more_horiz_rounded),
-        ),
+          trailing: const Icon(Icons.more_horiz_rounded, color: NovaColors.muted),
+        )),
         if (mediaUrl.isNotEmpty)
-          ClipRRect(borderRadius: BorderRadius.circular(14), child: Padding(
+          ClipRRect(borderRadius: BorderRadius.circular(18), child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Image.network(mediaUrl, width: double.infinity, height: 240, fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => Container(height: 180, color: const Color(0xFF17283E), child: const Center(child: Icon(Icons.broken_image_outlined)))),
           )),
         Padding(padding: const EdgeInsets.fromLTRB(8, 5, 8, 0), child: Row(children: [
-          IconButton(onPressed: _toggleLike, icon: Icon(_liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: _liked ? Colors.pinkAccent : Colors.white)),
-          Text('$_likes', style: const TextStyle(fontSize: 11, color: Colors.white70)),
-          IconButton(onPressed: _commentsSheet, icon: const Icon(Icons.mode_comment_outlined)),
+          IconButton(onPressed: _toggleLike, icon: Icon(_liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: _liked ? NovaColors.pink : Colors.white)),
+          Text('$_likes', style: const TextStyle(fontSize: 11, color: NovaColors.muted, fontWeight: FontWeight.w700)),
+          IconButton(onPressed: _commentsSheet, icon: const Icon(Icons.mode_comment_outlined, color: Colors.white70)),
           Text('$_comments', style: const TextStyle(fontSize: 11, color: Colors.white70)),
           const Spacer(),
-          IconButton(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Share link is not configured yet.'))), icon: const Icon(Icons.share_outlined)),
+          IconButton(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Share link is not configured yet.'))), icon: const Icon(Icons.share_outlined, color: NovaColors.cyanBright)),
         ])),
-        if (caption.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text(caption, style: const TextStyle(height: 1.4, fontSize: 13))),
-      ]),
-    );
+        if (caption.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 18), child: Text(caption, style: const TextStyle(height: 1.45, fontSize: 13))),
+      ]));
   }
 }
 
