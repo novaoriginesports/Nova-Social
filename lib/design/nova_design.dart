@@ -134,10 +134,11 @@ class NovaSectionHeading extends StatelessWidget {
   ]);
 }
 
-class NovaBottomNav extends StatelessWidget {
+class NovaBottomNav extends StatefulWidget {
   const NovaBottomNav({super.key, required this.selectedIndex, required this.onSelected});
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+
   static const _items = [
     (Icons.home_rounded, 'Home'),
     (Icons.explore_rounded, 'Explore'),
@@ -147,46 +148,354 @@ class NovaBottomNav extends StatelessWidget {
   ];
 
   @override
+  State<NovaBottomNav> createState() => _NovaBottomNavState();
+}
+
+class _NovaBottomNavState extends State<NovaBottomNav>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1900),
+    lowerBound: .92,
+    upperBound: 1,
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      child: NovaGlassCard(
-        radius: 25,
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
-        child: Row(children: List.generate(_items.length, (i) {
-          final active = selectedIndex == i;
-          final item = _items[i];
-          return Expanded(child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onSelected(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(17),
-                gradient: active ? LinearGradient(colors: [NovaColors.violet.withOpacity(.25), NovaColors.cyan.withOpacity(.12)]) : null,
-                border: active ? Border.all(color: NovaColors.violet.withOpacity(.28)) : null,
-              ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (i == 2)
-                  Container(
-                    width: 38, height: 34,
-                    decoration: BoxDecoration(gradient: const LinearGradient(colors: NovaColors.gradient), borderRadius: BorderRadius.circular(13), boxShadow: [BoxShadow(color: NovaColors.violet.withOpacity(.35), blurRadius: 14)]),
-                    child: const Icon(Icons.add_rounded, color: Colors.white, size: 24),
-                  )
-                else Icon(item.$1, size: 21, color: active ? NovaColors.cyanBright : Colors.white54),
-                const SizedBox(height: 4),
-                Text(item.$2, style: TextStyle(fontSize: 9, fontWeight: active ? FontWeight.w800 : FontWeight.w500, color: active ? Colors.white : Colors.white54)),
-              ]),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 9),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SizedBox(
+            height: 88,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Floating frosted-glass dock. The centre orb sits above it.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 17,
+                  bottom: 0,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(27),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: const Color(0xE6090912),
+                          borderRadius: BorderRadius.circular(27),
+                          border: Border.all(color: Colors.white.withOpacity(.11)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: NovaColors.violet.withOpacity(.13),
+                              blurRadius: 30,
+                              spreadRadius: -7,
+                            ),
+                            const BoxShadow(
+                              color: Color(0x99000000),
+                              blurRadius: 28,
+                              offset: Offset(0, 12),
+                            ),
+                          ],
+                        ),
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              top: 0,
+                              left: 30,
+                              right: 30,
+                              child: Container(
+                                height: 1,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.white.withOpacity(.28),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: 0,
+                              bottom: 0,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        NovaColors.violet.withOpacity(.045),
+                                        Colors.transparent,
+                                        NovaColors.cyan.withOpacity(.045),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 7,
+                  right: 7,
+                  top: 26,
+                  bottom: 2,
+                  child: Row(
+                    children: List.generate(NovaBottomNav._items.length, (index) {
+                      final item = NovaBottomNav._items[index];
+                      if (index == 2) {
+                        return Expanded(
+                          child: Semantics(
+                            button: true,
+                            label: 'Create',
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => widget.onSelected(index),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  const SizedBox(height: 28),
+                                  Text(
+                                    item.$2,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: .35,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 7),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                      return Expanded(
+                        child: _buildItem(
+                          index: index,
+                          icon: item.$1,
+                          label: item.$2,
+                          active: widget.selectedIndex == index,
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: AnimatedBuilder(
+                      animation: _pulse,
+                      builder: (context, child) => Transform.scale(
+                        scale: _pulse.value,
+                        child: child,
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => widget.onSelected(2),
+                          child: Container(
+                            width: 59,
+                            height: 59,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color(0xFF9B70FF),
+                                  NovaColors.violet,
+                                  Color(0xFF6D4AE8),
+                                  NovaColors.cyan,
+                                ],
+                                stops: [0, .38, .72, 1],
+                              ),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(.32),
+                                width: 1.2,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: NovaColors.violet.withOpacity(.48),
+                                  blurRadius: 22,
+                                  spreadRadius: 1,
+                                ),
+                                BoxShadow(
+                                  color: NovaColors.cyan.withOpacity(.22),
+                                  blurRadius: 30,
+                                  offset: const Offset(5, 7),
+                                ),
+                                const BoxShadow(
+                                  color: Color(0x66000000),
+                                  blurRadius: 12,
+                                  offset: Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Positioned(
+                                  top: 6,
+                                  left: 12,
+                                  child: Container(
+                                    width: 24,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(20),
+                                      color: Colors.white.withOpacity(.24),
+                                    ),
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.add_rounded,
+                                  color: Colors.white,
+                                  size: 31,
+                                  shadows: [
+                                    Shadow(color: Colors.white54, blurRadius: 12),
+                                    Shadow(color: NovaColors.cyan, blurRadius: 18),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ));
-        })),
+          ),
+        ),
       ),
     ),
   );
+
+  Widget _buildItem({
+    required int index,
+    required IconData icon,
+    required String label,
+    required bool active,
+  }) {
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => widget.onSelected(index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: active
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        NovaColors.violet.withOpacity(.34),
+                        NovaColors.purple.withOpacity(.16),
+                        NovaColors.cyan.withOpacity(.23),
+                      ],
+                    )
+                  : null,
+              border: active
+                  ? Border.all(color: Colors.white.withOpacity(.13))
+                  : null,
+              boxShadow: active
+                  ? [
+                      BoxShadow(
+                        color: NovaColors.violet.withOpacity(.20),
+                        blurRadius: 17,
+                        spreadRadius: -5,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedScale(
+                  scale: active ? 1.08 : 1,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutBack,
+                  child: Icon(
+                    icon,
+                    size: 21,
+                    color: active ? Colors.white : Colors.white.withOpacity(.58),
+                    shadows: active
+                        ? const [
+                            Shadow(color: NovaColors.violet, blurRadius: 12),
+                            Shadow(color: NovaColors.cyan, blurRadius: 16),
+                          ]
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 220),
+                  style: TextStyle(
+                    fontSize: 9,
+                    letterSpacing: .25,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+                    color: active ? Colors.white : Colors.white.withOpacity(.53),
+                  ),
+                  child: Text(label, maxLines: 1),
+                ),
+                const SizedBox(height: 2),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  width: active ? 15 : 0,
+                  height: 2,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    gradient: const LinearGradient(
+                      colors: [NovaColors.violet, NovaColors.cyan],
+                    ),
+                    boxShadow: active
+                        ? [
+                            BoxShadow(
+                              color: NovaColors.cyan.withOpacity(.65),
+                              blurRadius: 8,
+                            ),
+                          ]
+                        : null,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class NovaSkeleton extends StatefulWidget {
