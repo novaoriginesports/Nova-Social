@@ -1546,6 +1546,7 @@ class _ProfilePageState extends State<_ProfilePage> {
   String? _avatarPath;
   String? _avatarUrl;
   bool _profileLoading = true;
+  double _profileScrollOffset = 0;
   final UserProfileService _profileService = UserProfileService();
   int _followers = 0;
   int _following = 0;
@@ -1811,8 +1812,18 @@ class _ProfilePageState extends State<_ProfilePage> {
   Widget build(BuildContext context) {
     final avatar = _avatarPath;
     final ImageProvider? avatarImage = avatar != null ? FileImage(File(avatar)) : (_avatarUrl != null && _avatarUrl!.isNotEmpty ? NetworkImage(_avatarUrl!) : null) as ImageProvider?;
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
-      Container(padding: const EdgeInsets.fromLTRB(18, 20, 18, 18), decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF35166A), Color(0xFF15111F), Color(0xFF07516A)]), border: Border.all(color: const Color(0xFF29415E))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        final nextOffset = notification.metrics.pixels;
+        if ((nextOffset - _profileScrollOffset).abs() >= 14) {
+          setState(() => _profileScrollOffset = nextOffset);
+        }
+        return false;
+      },
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
+      Transform.translate(
+        offset: Offset(0, -(_profileScrollOffset * .055).clamp(0.0, 16.0)),
+        child: Container(padding: const EdgeInsets.fromLTRB(18, 20, 18, 18), decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF35166A), Color(0xFF15111F), Color(0xFF07516A)]), border: Border.all(color: const Color(0xFF29415E))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Stack(alignment: Alignment.bottomRight, children: [
             Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF4D9CFF), Color(0xFF9A7BFF)])), child: CircleAvatar(radius: 42, backgroundColor: const Color(0xFF13243B), backgroundImage: avatarImage, child: avatarImage == null ? const Icon(Icons.person_rounded, size: 44) : null)),
@@ -1830,7 +1841,7 @@ class _ProfilePageState extends State<_ProfilePage> {
           Expanded(child: FilledButton.icon(onPressed: _editProfile, icon: const Icon(Icons.edit_rounded, size: 16), label: const Text('Edit profile'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF367FCB), foregroundColor: Colors.white, minimumSize: const Size(0, 44)))),
           const SizedBox(width: 9), OutlinedButton(onPressed: _openSettings, style: OutlinedButton.styleFrom(minimumSize: const Size(48, 44), side: const BorderSide(color: Color(0xFF49617F))), child: const Icon(Icons.tune_rounded)),
         ]),
-      ])),
+      ]))),
       const SizedBox(height: 24),
       Row(children: [const Expanded(child: Text('Your posts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))), Text(widget.posts.length.toString() + ' ITEMS', style: const TextStyle(fontSize: 9, letterSpacing: 1.2, color: Colors.white54, fontWeight: FontWeight.w800))]),
       const SizedBox(height: 13),
@@ -1845,7 +1856,8 @@ class _ProfilePageState extends State<_ProfilePage> {
         }),
       if (_profileLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
       const SizedBox(height: 16), const Text('Your profile details and avatar sync with your NOVA account.', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.white38)),
-    ]);
+    ]),
+    );
   }
 
 }
