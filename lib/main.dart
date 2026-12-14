@@ -1020,14 +1020,24 @@ class _StoryViewerPageState extends State<_StoryViewerPage> {
             controller: _controller,
             itemCount: widget.stories.length,
             onPageChanged: _onPageChanged,
-            itemBuilder: (context, index) => Center(
-              child: widget.stories[index]['media_type'] == 'video'
-                ? _StoryVideoPlayer(url: widget.stories[index]['media_url'].toString())
-                : InteractiveViewer(child: Image.network(
-                    widget.stories[index]['media_url'].toString(),
-                    fit: BoxFit.contain, width: double.infinity, height: double.infinity,
-                    errorBuilder: (_, __, ___) => const Center(child: Text('This story image is no longer available.')),
-                  )),
+            itemBuilder: (context, index) => TweenAnimationBuilder<double>(
+              key: ValueKey('story-media-$index'),
+              tween: Tween<double>(begin: .94, end: 1),
+              duration: const Duration(milliseconds: 380),
+              curve: Curves.easeOutCubic,
+              builder: (context, scale, child) => Transform.scale(
+                scale: scale,
+                child: child,
+              ),
+              child: Center(
+                child: widget.stories[index]['media_type'] == 'video'
+                  ? _StoryVideoPlayer(url: widget.stories[index]['media_url'].toString())
+                  : InteractiveViewer(child: Image.network(
+                      widget.stories[index]['media_url'].toString(),
+                      fit: BoxFit.contain, width: double.infinity, height: double.infinity,
+                      errorBuilder: (_, __, ___) => const Center(child: Text('This story image is no longer available.')),
+                    )),
+              ),
             ),
           ),
           Positioned(
