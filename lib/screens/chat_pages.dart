@@ -287,6 +287,30 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     } finally { if (mounted) setState(() => _sending = false); }
   }
 
+  Future<void> _chooseReaction(String messageId) async {
+    const choices = ['❤️', '😂', '😮', '😢', '🔥', '👏'];
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: _chatCard,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Wrap(
+            spacing: 14,
+            children: choices.map((emoji) => InkWell(
+              onTap: () => Navigator.pop(context, emoji),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(emoji, style: const TextStyle(fontSize: 28)),
+              ),
+            )).toList(),
+          ),
+        ),
+      ),
+    );
+    if (selected != null) await _reactTo(messageId, selected);
+  }
+
   Future<void> _reactTo(String messageId, String reaction) async {
     try { await _service.toggleReaction(messageId: messageId, chatId: widget.chatId, reaction: reaction); }
     catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reaction failed: $e'))); }
@@ -396,7 +420,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                         if (reactions.isNotEmpty) Wrap(spacing: 3, children: reactions.map((r) => Text(r['reaction'].toString(), style: const TextStyle(fontSize: 14))).toList()),
                         Row(mainAxisSize: MainAxisSize.min, children: [
                           IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => _replyTo = message), icon: const Icon(Icons.reply, size: 16)),
-                          IconButton(visualDensity: VisualDensity.compact, onPressed: () => showModalBottomSheet(context: context, backgroundColor: _chatCard, builder: (_) => SafeArea(child: Wrap(spacing: 16, children: ['❤️','😂','😮','😢','🔥','👏'].map((e) => TextButton(onPressed: () { Navigator.pop(context); _reactTo(message['id'].toString(), e); }, child: Text(e, style: const TextStyle(fontSize: 24))).toList()))), icon: const Icon(Icons.add_reaction_outlined, size: 16)),
+                          IconButton(visualDensity: VisualDensity.compact, onPressed: () => _chooseReaction(message['id'].toString()), icon: const Icon(Icons.add_reaction_outlined, size: 16)),
                         ]),
                         if (mine) ...[
                           const SizedBox(height: 4),
