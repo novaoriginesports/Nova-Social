@@ -2118,7 +2118,7 @@ class _ProfileStat extends StatelessWidget {
 
 
 class _CloudPostCard extends StatefulWidget {
-  const _CloudPostCard({required this.post, required this.service, required this.onRefresh});
+  const _CloudPostCard({super.key, required this.post, required this.service, required this.onRefresh});
   final Map<String, dynamic> post;
   final SocialPostService service;
   final Future<void> Function() onRefresh;
