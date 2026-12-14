@@ -53,18 +53,23 @@ class UserProfileService {
   }
 
   Future<String> uploadAvatar(File image) async {
-    final path = '${uid}/avatar.jpg';
+    // Ensure the required username row exists before touching Storage. An avatar-only
+    // upsert can otherwise attempt to INSERT a profile without its NOT NULL username.
+    await loadOrCreate();
+    final userId = uid;
+    final path = '$userId/avatar.jpg';
     await _client.storage.from('nova-avatars').upload(
       path,
       image,
       fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
     );
     final url = _client.storage.from('nova-avatars').getPublicUrl(path);
-    await _client.from('profiles').upsert({
-      'id': uid,
+    // The profile is guaranteed to exist now; update only avatar fields so the
+    // existing username/display name can never be replaced by an incomplete row.
+    await _client.from('profiles').update({
       'avatar_url': url,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }, onConflict: 'id');
+    }).eq('id', userId);
     await _client.auth.updateUser(UserAttributes(data: {'avatar_url': url}));
     return url;
   }
