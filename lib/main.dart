@@ -1948,7 +1948,36 @@ class _ProfilePageState extends State<_ProfilePage> {
         if (_verificationRequested) const Padding(padding: EdgeInsets.only(top: 8), child: Row(children: [Icon(Icons.hourglass_top_rounded, size: 14, color: Colors.amber), SizedBox(width: 5), Text('Verification request preview', style: TextStyle(fontSize: 11, color: Colors.amber))])),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF06B6D4)]), boxShadow: [BoxShadow(color: const Color(0xFF8B5CF6).withOpacity(.28), blurRadius: 20, offset: const Offset(0, 7)), BoxShadow(color: const Color(0xFF06B6D4).withOpacity(.16), blurRadius: 18, offset: const Offset(0, 2))]), child: Material(color: Colors.transparent, child: InkWell(onTap: _editProfile, borderRadius: BorderRadius.circular(14), child: const SizedBox(height: 46, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.edit_rounded, size: 16), SizedBox(width: 8), Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: .2))])))))),
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                gradient: const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF06B6D4)]),
+                boxShadow: [
+                  BoxShadow(color: const Color(0xFF8B5CF6).withOpacity(.28), blurRadius: 20, offset: const Offset(0, 7)),
+                  BoxShadow(color: const Color(0xFF06B6D4).withOpacity(.16), blurRadius: 18, offset: const Offset(0, 2)),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: _editProfile,
+                  borderRadius: BorderRadius.circular(14),
+                  child: const SizedBox(
+                    height: 46,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.edit_rounded, size: 16),
+                        SizedBox(width: 8),
+                        Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: .2)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
           const SizedBox(width: 9), OutlinedButton(onPressed: _openSettings, style: OutlinedButton.styleFrom(minimumSize: const Size(48, 44), side: const BorderSide(color: Color(0xFF49617F))), child: const Icon(Icons.tune_rounded)),
         ]),
       ]))),
