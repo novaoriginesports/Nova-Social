@@ -1,7 +1,13 @@
-name: Android APK Build
+name: NOVA SOCIAL CI
 
 on:
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: Build a release APK now
+        required: true
+        type: boolean
+        default: true
   push:
     branches: [main, ui-2.0-nova-signature-dark]
     paths:
@@ -10,17 +16,63 @@ on:
       - 'android/**'
       - '.github/workflows/android-apk.yml'
       - 'tool/prepare_android.sh'
+  pull_request:
+    branches: [main, ui-2.0-nova-signature-dark]
+    paths:
+      - 'lib/**'
+      - 'pubspec.yaml'
+      - 'android/**'
+      - 'tool/prepare_android.sh'
 
 permissions:
   contents: read
 
 concurrency:
-  group: nova-social-android-${{ github.ref }}
+  group: nova-social-ci-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build NOVA SOCIAL AI APK
+  quality:
+    name: Analyze and test NOVA
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android Gradle scaffold
+        run: bash tool/prepare_android.sh
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart source
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run Flutter tests when present
+        run: |
+          if find test -type f -name '*_test.dart' -print -quit 2>/dev/null | grep -q .; then
+            flutter test
+          else
+            echo "::warning::No Dart test files exist yet; widget/unit tests are still required before release."
+          fi
+
+  release_apk:
+    name: Build final NOVA release APK
+    if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true || startsWith(github.ref, 'refs/tags/v')
+    needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -39,22 +91,11 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate missing Android Gradle scaffold
+      - name: Generate Android Gradle scaffold
         run: bash tool/prepare_android.sh
 
       - name: Install Flutter dependencies
         run: flutter pub get
-
-      - name: Analyze Dart source
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-
-      - name: Run Flutter tests when present
-        run: |
-          if find test -type f -name '*_test.dart' -print -quit 2>/dev/null | grep -q .; then
-            flutter test
-          else
-            echo "No test files found; skipping flutter test."
-          fi
 
       - name: Build release APK with transient network retries
         run: |
