@@ -213,3 +213,16 @@ class _NovaSkeletonState extends State<NovaSkeleton> with SingleTickerProviderSt
     ),
   );
 }
+
+class NovaAnimatedNumber extends StatelessWidget {
+  const NovaAnimatedNumber({super.key, required this.value, this.style});
+  final int value;
+  final TextStyle? style;
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween<double>(begin: 0, end: value.toDouble()),
+    duration: const Duration(milliseconds: 850),
+    curve: Curves.easeOutCubic,
+    builder: (context, current, _) => Text(current.round().toString(), style: style ?? const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white, fontFeatures: [FontFeature.tabularFigures()])),
+  );
+}
