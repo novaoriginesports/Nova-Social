@@ -267,11 +267,14 @@ class _SocialHomePageState extends State<SocialHomePage> {
             ),
           ),
           const SizedBox(height: 12),
-          if (_posts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 70), child: Column(children: [
-            Icon(Icons.dynamic_feed_rounded, size: 48, color: Colors.white38),
-            SizedBox(height: 12), Text('No posts yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            SizedBox(height: 6), Text('Be the first to share something with NOVA.', style: TextStyle(color: Colors.white54)),
-          ])),
+          if (_posts.isEmpty) const Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: NovaEmptyState(
+              icon: Icons.auto_awesome_mosaic_rounded,
+              title: 'No posts yet',
+              message: 'Be the first to share something with NOVA.',
+            ),
+          ),
           ..._posts.map((post) => Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: _CloudPostCard(post: post, service: _postService, onRefresh: _loadFeed),
@@ -583,16 +586,10 @@ class _ExplorePageState extends State<_ExplorePage> {
           else if (people.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 60),
-              child: Column(
-                children: [
-                  const Icon(Icons.people_outline_rounded, size: 46, color: Colors.white38),
-                  const SizedBox(height: 12),
-                  Text(query.isEmpty ? 'No other NOVA members yet' : 'No matching creators'),
-                  const SizedBox(height: 5),
-                  const Text('New members will appear here when they create a profile.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white54, fontSize: 12)),
-                ],
+              child: NovaEmptyState(
+                icon: Icons.groups_2_rounded,
+                title: query.isEmpty ? 'No other NOVA members yet' : 'No matching creators',
+                message: 'New members will appear here when they create a profile.',
               ),
             )
           else
@@ -793,7 +790,15 @@ class _CreatorProfilePageState extends State<_CreatorProfilePage> {
           const SizedBox(height: 24),
           const Text('Posts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
-          if (posts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 35), child: Center(child: Text('No posts yet', style: TextStyle(color: Colors.white54))))
+          if (posts.isEmpty) const Padding(
+            padding: EdgeInsets.symmetric(vertical: 28),
+            child: NovaEmptyState(
+              icon: Icons.photo_library_rounded,
+              title: 'No posts yet',
+              message: 'This creator has not shared anything yet.',
+              compact: true,
+            ),
+          )
           else ...posts.map((post) => Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: _CloudPostCard(
@@ -2161,6 +2166,175 @@ class _CreatorMetricCardState extends State<_CreatorMetricCard> {
       ]),
     ),
   );
+}
+
+class NovaEmptyState extends StatefulWidget {
+  const NovaEmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.compact = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final bool compact;
+
+  @override
+  State<NovaEmptyState> createState() => _NovaEmptyStateState();
+}
+
+class _NovaEmptyStateState extends State<NovaEmptyState>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = widget.compact ? 104.0 : 132.0;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: size + 28,
+          height: size + 28,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              AnimatedBuilder(
+                animation: _pulse,
+                builder: (context, child) => Transform.scale(
+                  scale: .82 + (_pulse.value * .28),
+                  child: Opacity(
+                    opacity: .20 + (_pulse.value * .22),
+                    child: Container(
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const RadialGradient(
+                          colors: [
+                            Color(0x778B5CF6),
+                            Color(0x3306B6D4),
+                            Colors.transparent,
+                          ],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF8B5CF6).withOpacity(.32),
+                            blurRadius: 34,
+                            spreadRadius: 8,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x338B5CF6),
+                      Color(0x1A8B5CF6),
+                      Color(0x0006B6D4),
+                    ],
+                  ),
+                  border: Border.all(
+                    color: const Color(0x668B5CF6),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF8B5CF6).withOpacity(.16),
+                      blurRadius: 28,
+                      spreadRadius: -5,
+                    ),
+                    BoxShadow(
+                      color: const Color(0xFF06B6D4).withOpacity(.10),
+                      blurRadius: 34,
+                      offset: const Offset(8, 10),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned(
+                      top: size * .18,
+                      child: Container(
+                        width: size * .42,
+                        height: size * .16,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(99),
+                          color: Colors.white.withOpacity(.07),
+                        ),
+                      ),
+                    ),
+                    ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFFE9D5FF),
+                          Color(0xFF9B7BFF),
+                          Color(0xFF67E8F9),
+                        ],
+                      ).createShader(bounds),
+                      child: Icon(
+                        widget.icon,
+                        size: widget.compact ? 42 : 52,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: widget.compact ? 10 : 14),
+        Text(
+          widget.title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -.25,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 6),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 270),
+          child: Text(
+            widget.message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white60,
+              fontSize: 12,
+              height: 1.5,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _ProfileStat extends StatelessWidget {
