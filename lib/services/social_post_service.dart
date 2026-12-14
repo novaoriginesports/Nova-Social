@@ -148,6 +148,28 @@ class SocialPostService {
     };
   }
 
+
+  /// Loads only the signed-in creator's posts for their own profile grid.
+  Future<List<Map<String, dynamic>>> loadMyPosts({int limit = 100}) async {
+    final uid = _uid;
+    final rows = await _client
+        .from('posts')
+        .select('id,caption,media_path,media_type,created_at')
+        .eq('user_id', uid)
+        .order('created_at', ascending: false)
+        .limit(limit.clamp(1, 100));
+    final posts = List<Map<String, dynamic>>.from(rows);
+    for (final post in posts) {
+      final path = post['media_path']?.toString();
+      if (path != null && path.isNotEmpty) {
+        post['media_url'] = await _client.storage
+            .from(_bucket)
+            .createSignedUrl(path, 60 * 60);
+      }
+    }
+    return posts;
+  }
+
   Future<void> createPost({required String caption, File? image}) async {
     final uid = _uid;
     String? mediaPath;
