@@ -69,6 +69,7 @@ class ChatService {
   Future<void> sendText({
     required String chatId,
     required String text,
+    String? replyToMessageId,
   }) async {
     final body = text.trim();
     if (body.isEmpty) return;
@@ -76,26 +77,71 @@ class ChatService {
       chatId: chatId,
       body: body,
       messageType: 'text',
+      replyToMessageId: replyToMessageId,
     );
   }
 
   Future<void> sendImage({
     required String chatId,
     required File image,
+    String? replyToMessageId,
+  }) => _sendMedia(chatId: chatId, file: image, type: 'image', extension: 'jpg', contentType: 'image/jpeg', replyToMessageId: replyToMessageId);
+
+  Future<void> sendVideo({
+    required String chatId,
+    required File video,
+    String? replyToMessageId,
+  }) => _sendMedia(chatId: chatId, file: video, type: 'video', extension: 'mp4', contentType: 'video/mp4', replyToMessageId: replyToMessageId);
+
+  Future<void> _sendMedia({
+    required String chatId,
+    required File file,
+    required String type,
+    required String extension,
+    required String contentType,
+    String? replyToMessageId,
   }) async {
     final uid = currentUid;
-    final path = '$uid/chats/$chatId/${DateTime.now().microsecondsSinceEpoch}.jpg';
-    await _client.storage.from('nova-posts').upload(path, image);
-    final url = await _client.storage
-        .from('nova-posts')
-        .createSignedUrl(path, 60 * 60 * 24 * 7);
-
-    await _sendMessage(
-      chatId: chatId,
-      body: '',
-      messageType: 'image',
-      mediaUrl: url,
+    final path = '$uid/chats/$chatId/${DateTime.now().microsecondsSinceEpoch}.$extension';
+    await _client.storage.from('nova-posts').upload(
+      path, file,
+      fileOptions: FileOptions(upsert: false, contentType: contentType),
     );
+    try {
+      await _sendMessage(
+        chatId: chatId,
+        body: '',
+        messageType: type,
+        mediaUrl: path,
+        replyToMessageId: replyToMessageId,
+      );
+    } catch (_) {
+      try { await _client.storage.from('nova-posts').remove([path]); } catch (_) {}
+      rethrow;
+    }
+  }
+
+  Future<String> resolveMediaUrl(String path) =>
+      _client.storage.from('nova-posts').createSignedUrl(path, 60 * 60);
+
+  Stream<List<Map<String, dynamic>>> watchReactions(String chatId) =>
+      _client.from('message_reactions').stream(primaryKey: ['id']).eq('chat_id', chatId);
+
+  Future<void> toggleReaction({
+    required String messageId,
+    required String chatId,
+    required String reaction,
+  }) async {
+    final uid = currentUid;
+    final existing = await _client.from('message_reactions')
+        .select('id').eq('message_id', messageId).eq('user_id', uid).eq('reaction', reaction).maybeSingle();
+    if (existing != null) {
+      await _client.from('message_reactions').delete().eq('id', existing['id']);
+    } else {
+      await _client.from('message_reactions').insert({
+        'message_id': messageId, 'chat_id': chatId, 'user_id': uid, 'reaction': reaction,
+      });
+    }
   }
 
   Stream<List<Map<String, dynamic>>> watchReadReceipts(String chatId) {
@@ -147,6 +193,7 @@ class ChatService {
     required String body,
     required String messageType,
     String? mediaUrl,
+    String? replyToMessageId,
   }) async {
     final uid = currentUid;
     await _client.from('messages').insert({
@@ -155,6 +202,7 @@ class ChatService {
       'body': body,
       'message_type': messageType,
       if (mediaUrl != null) 'media_url': mediaUrl,
+      if (replyToMessageId != null) 'reply_to_message_id': replyToMessageId,
     });
 
     // Migration 0008 grants members permission to update last_message_at only.
