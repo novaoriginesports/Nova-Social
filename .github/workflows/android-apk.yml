@@ -14,6 +14,7 @@ on:
       - 'lib/**'
       - 'pubspec.yaml'
       - 'android/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/android-apk.yml'
       - 'tool/prepare_android.sh'
   pull_request:
@@ -22,6 +23,7 @@ on:
       - 'lib/**'
       - 'pubspec.yaml'
       - 'android/**'
+      - 'supabase/migrations/**'
       - 'tool/prepare_android.sh'
 
 permissions:
