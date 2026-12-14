@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/chat_service.dart';
@@ -291,6 +292,18 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reaction failed: $e'))); }
   }
 
+  Future<void> _sendVideo() async {
+    try {
+      final picked = await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3));
+      if (picked == null || !mounted) return;
+      setState(() => _sending = true);
+      await _service.sendVideo(chatId: widget.chatId, video: File(picked.path), replyToMessageId: _replyTo?['id']?.toString());
+      if (mounted) setState(() => _replyTo = null);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Video could not send: $e')));
+    } finally { if (mounted) setState(() => _sending = false); }
+  }
+
   @override
   Widget build(BuildContext context) {
     final uid = Supabase.instance.client.auth.currentUser?.id;
@@ -351,6 +364,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                 final message = messages[messages.length - 1 - index];
                 final mine = message['sender_id'] == uid;
                 final image = message['message_type'] == 'image';
+                final video = message['message_type'] == 'video';
                 final mediaUrl = message['media_url']?.toString() ?? '';
                 return Align(
                   alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
@@ -367,8 +381,11 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        if (image)
-                          FutureBuilder<String>(future: _service.resolveMediaUrl(mediaUrl), builder: (context, s) => s.hasData ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(s.data!, width: 220, fit: BoxFit.cover)) : const SizedBox(width: 180, height: 100, child: Center(child: CircularProgressIndicator(strokeWidth: 2))))
+                        if (image || video)
+                          FutureBuilder<String>(future: _service.resolveMediaUrl(mediaUrl), builder: (context, s) {
+                            if (!s.hasData) return const SizedBox(width: 180, height: 100, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+                            return video ? _ChatVideoPreview(url: s.data!) : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(s.data!, width: 220, fit: BoxFit.cover));
+                          })
                         else
                           Text((message['body'] ?? '').toString(), style: const TextStyle(fontSize: 13, height: 1.35)),
                         if (message['reply_to_message_id'] != null) const Text('↪ Reply', style: TextStyle(color: _chatBlue, fontSize: 10)),
@@ -398,6 +415,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
           padding: const EdgeInsets.fromLTRB(10, 8, 12, 10),
           child: Row(children: [
             IconButton(onPressed: _sending ? null : _sendPhoto, icon: const Icon(Icons.add_photo_alternate_outlined, color: _chatBlue)),
+            IconButton(onPressed: _sending ? null : _sendVideo, icon: const Icon(Icons.video_library_outlined, color: _chatPurple)),
             Expanded(child: TextField(
               controller: _input, onChanged: _onTyping, onSubmitted: (_) => _send(), textInputAction: TextInputAction.send,
               decoration: InputDecoration(hintText: 'Write a message…', filled: true, fillColor: _chatCard,
@@ -411,6 +429,31 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       ]),
     );
   }
+}
+
+class _ChatVideoPreview extends StatefulWidget {
+  const _ChatVideoPreview({required this.url});
+  final String url;
+  @override
+  State<_ChatVideoPreview> createState() => _ChatVideoPreviewState();
+}
+class _ChatVideoPreviewState extends State<_ChatVideoPreview> {
+  late final VideoPlayerController _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  @override
+  void initState() {
+    super.initState();
+    _controller.initialize().then((_) { if (mounted) setState(() {}); });
+  }
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 220, height: 150, child: _controller.value.isInitialized
+    ? Stack(alignment: Alignment.center, children: [
+        ClipRRect(borderRadius: BorderRadius.circular(12), child: VideoPlayer(_controller)),
+        IconButton.filled(onPressed: () => setState(() { _controller.value.isPlaying ? _controller.pause() : _controller.play(); }),
+          icon: Icon(_controller.value.isPlaying ? Icons.pause : Icons.play_arrow)),
+      ])
+    : const Center(child: CircularProgressIndicator(strokeWidth: 2)));
 }
 
 class _PeoplePicker extends StatefulWidget {
