@@ -786,69 +786,97 @@ class _CreatePostPageState extends State<_CreatePostPage> {
     super.dispose();
   }
 
+  Future<void> _captureSnap() async {
+    setState(() => _pickingImage = true);
+    try {
+      final image = await _picker.pickImage(source: ImageSource.camera, imageQuality: 85, maxWidth: 2000);
+      if (image != null && mounted) setState(() => _selectedImage = image);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Camera could not open: $error')));
+    } finally { if (mounted) setState(() => _pickingImage = false); }
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasText = _captionController.text.trim().isNotEmpty;
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 34),
       children: [
-        Text('Create a post', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        const Text('Write something to share with the NOVA community.', style: TextStyle(color: Colors.white60)),
+        const NovaSectionHeading(title: 'Creator hub', subtitle: 'Make something worth remembering.'),
         const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xFF151827),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFF39304F)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(children: [
-                CircleAvatar(backgroundColor: Color(0xFF49327D), child: Icon(Icons.person)),
-                SizedBox(width: 10),
-                Text('Your profile', style: TextStyle(fontWeight: FontWeight.bold)),
+        NovaGlassCard(
+          padding: const EdgeInsets.all(20),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              height: 150, width: double.infinity,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF35166A), Color(0xFF15172F), Color(0xFF07516A)]),
+              ),
+              child: Stack(children: [
+                Positioned(right: 16, top: 10, child: Icon(Icons.auto_awesome_rounded, size: 90, color: Colors.white.withOpacity(.10))),
+                const Positioned(left: 18, bottom: 18, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('NOVA / CREATE', style: TextStyle(color: NovaColors.cyanBright, fontSize: 9, letterSpacing: 2, fontWeight: FontWeight.w900)),
+                  SizedBox(height: 7),
+                  Text('Your next big\nmoment starts here.', style: TextStyle(color: Colors.white, fontSize: 22, height: 1.1, fontWeight: FontWeight.w900)),
+                ])),
               ]),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _captionController,
-                minLines: 5,
-                maxLines: 9,
-                maxLength: 500,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  hintText: 'What would you like to share?',
-                  border: InputBorder.none,
-                ),
-              ),
-              if (_selectedImage != null) ...[
-                ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(_selectedImage!.path), height: 190, width: double.infinity, fit: BoxFit.cover)),
-                Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => setState(() => _selectedImage = null), icon: const Icon(Icons.close_rounded), label: const Text('Remove photo'))),
-              ],
-              const Divider(color: Color(0xFF39304F)),
-              OutlinedButton.icon(
-                onPressed: _pickingImage ? null : _chooseImage,
-                icon: _pickingImage ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.photo_library_outlined),
-                label: Text(_selectedImage == null ? 'Choose photo from gallery' : 'Change photo'),
-              ),
-              const Text('Photo is attached locally for preview. Uploading it for other users requires cloud storage.', style: TextStyle(fontSize: 11, color: Colors.white60)),
+            ),
+            const SizedBox(height: 18),
+            const Text('Choose your medium', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: _CreateChoice(icon: Icons.photo_library_rounded, title: 'Gallery', subtitle: 'Upload a moment', colors: const [NovaColors.violet, NovaColors.purple], onTap: _pickingImage ? null : _chooseImage)),
+              const SizedBox(width: 10),
+              Expanded(child: _CreateChoice(icon: Icons.camera_alt_rounded, title: 'Snap', subtitle: 'Capture now', colors: const [NovaColors.cyan, NovaColors.cyanBright], onTap: _pickingImage ? null : _captureSnap)),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: _CreateChoice(icon: Icons.wifi_tethering_rounded, title: 'Live stream', subtitle: 'Coming soon', colors: const [NovaColors.pink, NovaColors.violet], onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Live streaming is not enabled yet.'))))),
+              const SizedBox(width: 10),
+              Expanded(child: _CreateChoice(icon: Icons.graphic_eq_rounded, title: 'Audio drop', subtitle: 'Coming soon', colors: const [NovaColors.cyan, NovaColors.violet], onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Audio drops are not enabled yet.'))))),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        NovaGlassCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Compose your post', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _captionController, minLines: 3, maxLines: 7, maxLength: 500,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(hintText: 'What are you bringing into the universe?', border: InputBorder.none),
+            ),
+            if (_selectedImage != null) ...[
+              ClipRRect(borderRadius: BorderRadius.circular(18), child: Image.file(File(_selectedImage!.path), height: 210, width: double.infinity, fit: BoxFit.cover)),
+              Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => setState(() => _selectedImage = null), icon: const Icon(Icons.close_rounded), label: const Text('Remove media'))),
             ],
-          ),
+            const SizedBox(height: 8),
+            Row(children: [
+              const Icon(Icons.shield_outlined, size: 15, color: NovaColors.cyanBright),
+              const SizedBox(width: 7),
+              const Expanded(child: Text('Your post is published through your connected NOVA account.', style: TextStyle(fontSize: 10, color: NovaColors.muted))),
+              if (_pickingImage) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            ]),
+            const SizedBox(height: 14),
+            SizedBox(width: double.infinity, child: NovaGradientButton(label: 'Publish to NOVA', icon: Icons.arrow_upward_rounded, onPressed: hasText ? () => widget.onPublish(_captionController.text.trim(), _selectedImage?.path) : null)),
+          ]),
         ),
-        const SizedBox(height: 18),
-        FilledButton.icon(
-          onPressed: hasText ? () => widget.onPublish(_captionController.text.trim(), _selectedImage?.path) : null,
-          icon: const Icon(Icons.send_rounded),
-          label: const Text('Publish post'),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            backgroundColor: const Color(0xFF7650C8),
-          ),
+        const SizedBox(height: 14),
+        const NovaGlassCard(
+          child: Row(children: [
+            Icon(Icons.auto_awesome_rounded, color: NovaColors.cyanBright, size: 25),
+            SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('NOVA Creator', style: TextStyle(fontWeight: FontWeight.w800)),
+              SizedBox(height: 3),
+              Text('A home for the people who make the internet interesting.', style: TextStyle(fontSize: 11, color: NovaColors.muted)),
+            ])),
+            Icon(Icons.arrow_forward_ios_rounded, size: 13, color: NovaColors.muted),
+          ]),
         ),
-        const SizedBox(height: 10),
-        const Text('Preview posts stay on this device session and are not uploaded to a server.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
       ],
     );
   }
