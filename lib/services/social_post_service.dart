@@ -78,6 +78,76 @@ class SocialPostService {
     return List<Map<String, dynamic>>.from(rows);
   }
 
+  Future<Map<String, dynamic>> loadCreatorInsights() async {
+    final uid = _uid;
+    final ownPosts = await _client
+        .from('posts')
+        .select('id,caption,created_at')
+        .eq('user_id', uid)
+        .order('created_at', ascending: false)
+        .limit(100);
+    final postRows = List<Map<String, dynamic>>.from(ownPosts);
+    final postIds = postRows.map((row) => row['id'].toString()).toList();
+
+    final followers = await _client
+        .from('follows')
+        .select('follower_id')
+        .eq('following_id', uid);
+    final following = await _client
+        .from('follows')
+        .select('following_id')
+        .eq('follower_id', uid);
+
+    var likes = <Map<String, dynamic>>[];
+    var comments = <Map<String, dynamic>>[];
+    if (postIds.isNotEmpty) {
+      final likeRows = await _client
+          .from('post_likes')
+          .select('post_id')
+          .inFilter('post_id', postIds)
+          .limit(5000);
+      final commentRows = await _client
+          .from('comments')
+          .select('post_id')
+          .inFilter('post_id', postIds)
+          .limit(5000);
+      likes = List<Map<String, dynamic>>.from(likeRows);
+      comments = List<Map<String, dynamic>>.from(commentRows);
+    }
+
+    final likesByPost = <String, int>{};
+    final commentsByPost = <String, int>{};
+    for (final row in likes) {
+      final id = row['post_id'].toString();
+      likesByPost[id] = (likesByPost[id] ?? 0) + 1;
+    }
+    for (final row in comments) {
+      final id = row['post_id'].toString();
+      commentsByPost[id] = (commentsByPost[id] ?? 0) + 1;
+    }
+    final ranked = postRows.map((post) {
+      final id = post['id'].toString();
+      final likeCount = likesByPost[id] ?? 0;
+      final commentCount = commentsByPost[id] ?? 0;
+      return {
+        'caption': post['caption']?.toString() ?? '',
+        'likes': likeCount,
+        'comments': commentCount,
+        'interactions': likeCount + commentCount,
+      };
+    }).toList()
+      ..sort((a, b) => (b['interactions'] as int).compareTo(a['interactions'] as int));
+
+    return {
+      'posts': postRows.length,
+      'followers': followers.length,
+      'following': following.length,
+      'likes': likes.length,
+      'comments': comments.length,
+      'top_post': ranked.isEmpty ? null : ranked.first,
+    };
+  }
+
   Future<void> createPost({required String caption, File? image}) async {
     final uid = _uid;
     String? mediaPath;
