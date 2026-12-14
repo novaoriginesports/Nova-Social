@@ -605,14 +605,11 @@ class _ExplorePageState extends State<_ExplorePage> {
               final following = person['is_following'] == true;
               final busy = _busyIds.contains(id);
               final followers = (person['follower_count'] as int?) ?? 0;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF151827),
-                  borderRadius: BorderRadius.circular(17),
-                  border: Border.all(color: const Color(0xFF242B40)),
-                ),
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: NovaGlassCard(
+                padding: const EdgeInsets.all(13),
+                radius: 20,
                 child: Row(
                   children: [
                     CircleAvatar(
@@ -653,11 +650,11 @@ class _ExplorePageState extends State<_ExplorePage> {
                         onPressed: busy ? null : () => _toggleFollow(person),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
-                          backgroundColor: following ? const Color(0xFF29243A) : const Color(0xFF7650C8),
+                          backgroundColor: following ? const Color(0xFF29243A) : NovaColors.violet,
                           foregroundColor: Colors.white,
                           side: BorderSide(
                             color: following ? const Color(0xFF51436E) : Colors.transparent,
-                          ),
+                          ), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                         ),
                         child: busy
                             ? const SizedBox(width: 14, height: 14,
@@ -667,6 +664,7 @@ class _ExplorePageState extends State<_ExplorePage> {
                       ),
                     ),
                   ],
+                ),
                 ),
               );
             }),
