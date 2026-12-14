@@ -113,8 +113,24 @@ class _ChatInboxPageState extends State<ChatInboxPage> {
   String _preview(Map<String, dynamic>? message) {
     if (message == null) return 'Start the conversation';
     if (message['message_type'] == 'image') return '📷 Photo';
+    if (message['message_type'] == 'video') return '▶ Video';
     final body = (message['body'] ?? '').toString();
     return body.isEmpty ? 'New message' : body;
+  }
+
+  String _timeLabel(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '';
+    final now = DateTime.now();
+    if (date.year == now.year && date.month == now.month && date.day == now.day) {
+      final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+      return '$hour:${date.minute.toString().padLeft(2, '0')} ${date.hour >= 12 ? 'PM' : 'AM'}';
+    }
+    final yesterday = now.subtract(const Duration(days: 1));
+    if (date.year == yesterday.year && date.month == yesterday.month && date.day == yesterday.day) return 'Yesterday';
+    final days = now.difference(date).inDays;
+    if (days < 7) return '${days}d ago';
+    return '${date.day}/${date.month}';
   }
 
   @override
@@ -177,10 +193,41 @@ class _ChatInboxPageState extends State<ChatInboxPage> {
                 radius: 19,
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
-                  leading: _ChatAvatar(name: name, url: avatar, radius: 25),
+                  leading: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      _ChatAvatar(name: name, url: avatar, radius: 25),
+                      Positioned(
+                        right: -1,
+                        bottom: -1,
+                        child: StreamBuilder<List<Map<String, dynamic>>>(
+                          stream: _service.watchPresence(profile['id'].toString()),
+                          builder: (context, presence) {
+                            final online = presence.data?.isNotEmpty == true && presence.data!.first['is_online'] == true;
+                            return Container(
+                              width: 12, height: 12,
+                              decoration: BoxDecoration(
+                                color: online ? const Color(0xFF55DDA0) : Colors.white24,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: _chatBg, width: 2),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
                   title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                   subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(_preview(last), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 12))),
-                  trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white38),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(_timeLabel(last?['created_at'] ?? chat['last_message_at']), style: const TextStyle(color: Colors.white38, fontSize: 9)),
+                      const SizedBox(height: 5),
+                      const Icon(Icons.chevron_right_rounded, color: Colors.white38, size: 18),
+                    ],
+                  ),
                   onTap: () async {
                     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatThreadPage(
                       chatId: chat['chat_id'] as String, name: name, username: username, avatarUrl: avatar,
