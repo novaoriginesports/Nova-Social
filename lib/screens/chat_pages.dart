@@ -128,8 +128,9 @@ class _ChatInboxPageState extends State<ChatInboxPage> {
     return Scaffold(
       backgroundColor: _chatBg,
       appBar: AppBar(
-        backgroundColor: _chatBg,
-        title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w900)),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        title: const NovaBrand(compact: true),
         actions: [
           IconButton(onPressed: _startingChat ? null : _startNewChat, tooltip: 'New message',
             icon: _startingChat ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.edit_outlined)),
@@ -141,9 +142,7 @@ class _ChatInboxPageState extends State<ChatInboxPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
           children: [
-            const Text('Your conversations', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.7)),
-            const SizedBox(height: 5),
-            const Text('Private conversations, synced with NOVA.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            const NovaSectionHeading(title: 'Your conversations', subtitle: 'Private conversations, synced with NOVA.'),
             const SizedBox(height: 18),
             TextField(
               controller: _search,
@@ -151,7 +150,7 @@ class _ChatInboxPageState extends State<ChatInboxPage> {
               decoration: InputDecoration(
                 hintText: 'Search conversations',
                 prefixIcon: const Icon(Icons.search_rounded),
-                filled: true, fillColor: _chatCard,
+                filled: true, fillColor: Colors.white.withOpacity(.045),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
               ),
             ),
@@ -171,9 +170,11 @@ class _ChatInboxPageState extends State<ChatInboxPage> {
               final username = (profile['username'] ?? '').toString();
               final avatar = profile['avatar_url']?.toString();
               final last = chat['last_message'] as Map<String,dynamic>?;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 9),
-                decoration: BoxDecoration(color: _chatCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF202B3D))),
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: NovaGlassCard(
+                padding: EdgeInsets.zero,
+                radius: 19,
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
                   leading: _ChatAvatar(name: name, url: avatar, radius: 25),
@@ -186,6 +187,7 @@ class _ChatInboxPageState extends State<ChatInboxPage> {
                     )));
                     if (mounted) _loadChats();
                   },
+                ),
                 ),
               );
             }),
@@ -335,7 +337,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     return Scaffold(
       backgroundColor: _chatBg,
       appBar: AppBar(
-        backgroundColor: _chatBg,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         title: Row(children: [
           _ChatAvatar(name: widget.name, url: widget.avatarUrl, radius: 18),
           const SizedBox(width: 10),
@@ -402,8 +405,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                     margin: const EdgeInsets.only(bottom: 9),
                     padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
-                      color: mine ? const Color(0xFF173B62) : _chatCard,
-                      border: Border.all(color: mine ? const Color(0xFF285B8B) : const Color(0xFF202B3D)),
+                      color: mine ? null : _chatCard,
+                      gradient: mine ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [NovaColors.violet, NovaColors.purple]) : null,
+                      border: Border.all(color: mine ? NovaColors.cyan.withOpacity(.35) : Colors.white.withOpacity(.08)),
                       borderRadius: BorderRadius.only(topLeft: const Radius.circular(18), topRight: const Radius.circular(18), bottomLeft: Radius.circular(mine ? 18 : 5), bottomRight: Radius.circular(mine ? 5 : 18)),
                     ),
                     child: Column(
