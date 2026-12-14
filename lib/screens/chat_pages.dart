@@ -207,6 +207,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   final _input = TextEditingController();
   final _picker = ImagePicker();
   bool _sending = false;
+  Map<String, dynamic>? _replyTo;
   String? _otherUid;
   Timer? _presenceTimer;
   Timer? _typingTimer;
@@ -266,7 +267,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
     _input.clear();
-    try { await _service.sendText(chatId: widget.chatId, text: text); }
+    try { await _service.sendText(chatId: widget.chatId, text: text, replyToMessageId: _replyTo?['id']?.toString());
+      if (mounted) setState(() => _replyTo = null); }
     catch (e) {
       if (mounted) { _input.text = text; ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message failed: $e'))); }
     } finally { if (mounted) setState(() => _sending = false); }
@@ -277,10 +279,16 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1800);
       if (file == null || !mounted) return;
       setState(() => _sending = true);
-      await _service.sendImage(chatId: widget.chatId, image: File(file.path));
+      await _service.sendImage(chatId: widget.chatId, image: File(file.path), replyToMessageId: _replyTo?['id']?.toString());
+      if (mounted) setState(() => _replyTo = null);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Photo could not send: $e')));
     } finally { if (mounted) setState(() => _sending = false); }
+  }
+
+  Future<void> _reactTo(String messageId, String reaction) async {
+    try { await _service.toggleReaction(messageId: messageId, chatId: widget.chatId, reaction: reaction); }
+    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reaction failed: $e'))); }
   }
 
   @override
@@ -360,9 +368,14 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         if (image)
-                          ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(mediaUrl, width: 220, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Text('Photo unavailable')))
+                          FutureBuilder<String>(future: _service.resolveMediaUrl(mediaUrl), builder: (context, s) => s.hasData ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(s.data!, width: 220, fit: BoxFit.cover)) : const SizedBox(width: 180, height: 100, child: Center(child: CircularProgressIndicator(strokeWidth: 2))))
                         else
                           Text((message['body'] ?? '').toString(), style: const TextStyle(fontSize: 13, height: 1.35)),
+                        if (message['reply_to_message_id'] != null) const Text('↪ Reply', style: TextStyle(color: _chatBlue, fontSize: 10)),
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => _replyTo = message), icon: const Icon(Icons.reply, size: 16)),
+                          IconButton(visualDensity: VisualDensity.compact, onPressed: () => showModalBottomSheet(context: context, backgroundColor: _chatCard, builder: (_) => SafeArea(child: Wrap(spacing: 16, children: ['❤️','😂','😮','😢','🔥','👏'].map((e) => TextButton(onPressed: () { Navigator.pop(context); _reactTo(message['id'].toString(), e); }, child: Text(e, style: const TextStyle(fontSize: 24))).toList()))), icon: const Icon(Icons.add_reaction_outlined, size: 16)),
+                        ]),
                         if (mine) ...[
                           const SizedBox(height: 4),
                           Text(
@@ -380,6 +393,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
             );
           },
         )),
+        if (_replyTo != null) Container(color: _chatCard, padding: const EdgeInsets.all(8), child: Row(children: [const Icon(Icons.reply, color: _chatBlue), Expanded(child: Text('Replying to selected message', style: const TextStyle(fontSize: 11))), IconButton(onPressed: () => setState(() => _replyTo = null), icon: const Icon(Icons.close))])),
         SafeArea(top: false, child: Padding(
           padding: const EdgeInsets.fromLTRB(10, 8, 12, 10),
           child: Row(children: [
