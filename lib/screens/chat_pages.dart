@@ -366,7 +366,11 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                 final image = message['message_type'] == 'image';
                 final video = message['message_type'] == 'video';
                 final mediaUrl = message['media_url']?.toString() ?? '';
-                return Align(
+                return StreamBuilder<List<Map<String, dynamic>>>(
+                  stream: _service.watchReactions(widget.chatId),
+                  builder: (context, reactionSnapshot) {
+                    final reactions = (reactionSnapshot.data ?? []).where((r) => r['message_id'] == message['id']).toList();
+                    return Align(
                   alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
                     constraints: const BoxConstraints(maxWidth: 290),
@@ -389,6 +393,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                         else
                           Text((message['body'] ?? '').toString(), style: const TextStyle(fontSize: 13, height: 1.35)),
                         if (message['reply_to_message_id'] != null) const Text('↪ Reply', style: TextStyle(color: _chatBlue, fontSize: 10)),
+                        if (reactions.isNotEmpty) Wrap(spacing: 3, children: reactions.map((r) => Text(r['reaction'].toString(), style: const TextStyle(fontSize: 14))).toList()),
                         Row(mainAxisSize: MainAxisSize.min, children: [
                           IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => _replyTo = message), icon: const Icon(Icons.reply, size: 16)),
                           IconButton(visualDensity: VisualDensity.compact, onPressed: () => showModalBottomSheet(context: context, backgroundColor: _chatCard, builder: (_) => SafeArea(child: Wrap(spacing: 16, children: ['❤️','😂','😮','😢','🔥','👏'].map((e) => TextButton(onPressed: () { Navigator.pop(context); _reactTo(message['id'].toString(), e); }, child: Text(e, style: const TextStyle(fontSize: 24))).toList()))), icon: const Icon(Icons.add_reaction_outlined, size: 16)),
@@ -403,6 +408,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       ],
                     ),
                   ),
+                );
+                  },
                 );
               },
             );
