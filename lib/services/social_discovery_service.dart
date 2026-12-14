@@ -57,7 +57,7 @@ class SocialDiscoveryService {
     final following = await _client.from('follows').select('following_id')
         .eq('follower_id', userId);
     final rows = await _client.from('posts').select(
-      'id,caption,media_path,media_type,created_at'
+      'id,user_id,caption,media_path,media_type,created_at,profiles!posts_user_id_fkey(username,display_name,avatar_url)'
     ).eq('user_id', userId).order('created_at', ascending: false).limit(100);
     final posts = List<Map<String, dynamic>>.from(rows);
     for (final post in posts) {
@@ -66,6 +66,31 @@ class SocialDiscoveryService {
         post['media_url'] = await _client.storage.from('nova-posts')
             .createSignedUrl(path, 60 * 60);
       }
+    }
+    final postIds = posts.map((post) => post['id'].toString()).toList();
+    final likeCounts = <String, int>{};
+    final commentCounts = <String, int>{};
+    final likedByMe = <String>{};
+    if (postIds.isNotEmpty) {
+      final likes = await _client.from('post_likes')
+          .select('post_id,user_id').inFilter('post_id', postIds);
+      final comments = await _client.from('comments')
+          .select('post_id').inFilter('post_id', postIds);
+      for (final row in likes) {
+        final id = row['post_id'].toString();
+        likeCounts[id] = (likeCounts[id] ?? 0) + 1;
+        if (row['user_id'] == viewerId) likedByMe.add(id);
+      }
+      for (final row in comments) {
+        final id = row['post_id'].toString();
+        commentCounts[id] = (commentCounts[id] ?? 0) + 1;
+      }
+    }
+    for (final post in posts) {
+      final id = post['id'].toString();
+      post['like_count'] = likeCounts[id] ?? 0;
+      post['comment_count'] = commentCounts[id] ?? 0;
+      post['liked_by_me'] = likedByMe.contains(id);
     }
     return {
       'profile': Map<String, dynamic>.from(profile),
