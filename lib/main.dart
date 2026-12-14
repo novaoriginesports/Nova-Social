@@ -1980,7 +1980,7 @@ class _ProfilePageState extends State<_ProfilePage> {
           ),
           const SizedBox(width: 9), OutlinedButton(onPressed: _openSettings, style: OutlinedButton.styleFrom(minimumSize: const Size(48, 44), side: const BorderSide(color: Color(0xFF49617F))), child: const Icon(Icons.tune_rounded)),
         ]),
-      ]))),
+      ]))))),
       const SizedBox(height: 18),
       _CreatorInsightsPanel(
         insights: _creatorInsights,
