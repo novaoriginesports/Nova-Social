@@ -2127,6 +2127,37 @@ class _CloudPostCard extends StatefulWidget {
 }
 
 class _CloudPostCardState extends State<_CloudPostCard> {
+  late final RealtimeChannel _interactionChannel;
+
+  @override
+  void initState() {
+    super.initState();
+    _interactionChannel = widget.service.watchPostInteractions(
+      widget.post['id'].toString(),
+      _refreshInteractionSummary,
+    );
+  }
+
+  Future<void> _refreshInteractionSummary() async {
+    try {
+      final summary = await widget.service.loadInteractionSummary(widget.post['id'].toString());
+      if (!mounted) return;
+      setState(() {
+        _liked = summary['liked_by_me'] == true;
+        _likes = (summary['like_count'] as num).toInt();
+        _comments = (summary['comment_count'] as num).toInt();
+      });
+    } catch (_) {
+      // Keep the last known counts if a transient Realtime refresh fails.
+    }
+  }
+
+  @override
+  void dispose() {
+    _interactionChannel.unsubscribe();
+    super.dispose();
+  }
+
   late bool _liked = widget.post['liked_by_me'] == true;
   late int _likes = (widget.post['like_count'] as num?)?.toInt() ?? 0;
   late int _comments = (widget.post['comment_count'] as num?)?.toInt() ?? 0;
