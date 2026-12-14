@@ -794,17 +794,15 @@ class _CreatorProfilePageState extends State<_CreatorProfilePage> {
           const Text('Posts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           if (posts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 35), child: Center(child: Text('No posts yet', style: TextStyle(color: Colors.white54))))
-          else GridView.builder(
-            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: posts.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 6, mainAxisSpacing: 6),
-            itemBuilder: (context, index) {
-              final post = posts[index];
-              final url = post['media_url']?.toString() ?? '';
-              return ClipRRect(borderRadius: BorderRadius.circular(12), child: url.isNotEmpty
-                ? Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: NovaColors.panel, child: const Icon(Icons.broken_image_outlined)))
-                : Container(color: NovaColors.panel, padding: const EdgeInsets.all(8), child: Center(child: Text((post['caption'] ?? '').toString(), maxLines: 5, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10)))));
-            },
-          ),
+          else ...posts.map((post) => Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _CloudPostCard(
+              key: ValueKey('creator-post-${post['id']}'),
+              post: post,
+              service: SocialPostService(),
+              onRefresh: _load,
+            ),
+          )),
         ]),
       ),
     );
