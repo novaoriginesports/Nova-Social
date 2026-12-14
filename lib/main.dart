@@ -628,8 +628,16 @@ class _ExplorePageState extends State<_ExplorePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          GestureDetector(
+                            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => _CreatorProfilePage(
+                                userId: id,
+                                onBlocked: () => setState(() => _people.removeWhere((item) => item['id'] == id)),
+                              ),
+                            )),
+                            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontWeight: FontWeight.bold)),
+                          ),
                           Text('@$username', maxLines: 1, overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 11, color: Colors.white60)),
                           if (bio.isNotEmpty) ...[
@@ -676,81 +684,131 @@ class _ExplorePageState extends State<_ExplorePage> {
 
 
 class _CreatorProfilePage extends StatefulWidget {
-  const _CreatorProfilePage({required this.name, required this.handle, required this.bio, required this.isFollowing, required this.onFollowChanged, required this.onBlocked});
-  final String name, handle, bio;
-  final bool isFollowing;
-  final ValueChanged<bool> onFollowChanged;
+  const _CreatorProfilePage({required this.userId, required this.onBlocked});
+  final String userId;
   final VoidCallback onBlocked;
   @override
   State<_CreatorProfilePage> createState() => _CreatorProfilePageState();
 }
+
 class _CreatorProfilePageState extends State<_CreatorProfilePage> {
-  late bool _following = widget.isFollowing;
-  void _toggleFollow() {
-    setState(() => _following = !_following);
-    widget.onFollowChanged(_following);
+  final SocialDiscoveryService _service = SocialDiscoveryService();
+  Map<String, dynamic>? _data;
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await _service.loadPublicProfile(widget.userId);
+      if (!mounted) return;
+      setState(() { _data = data; _loading = false; _error = null; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = error.toString(); });
+    }
+  }
+
+  Future<void> _toggleFollow() async {
+    if (_data == null || _busy) return;
+    final wasFollowing = _data!['is_following'] == true;
+    setState(() => _busy = true);
+    try {
+      await _service.setFollowing(widget.userId, !wasFollowing);
+      if (!mounted) return;
+      setState(() {
+        _data!['is_following'] = !wasFollowing;
+        _data!['followers'] = ((_data!['followers'] as num?)?.toInt() ?? 0) + (wasFollowing ? -1 : 1);
+      });
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Follow update failed: $error')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _blockCreator() async {
     final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('Block this account?'),
-      content: Text('You will no longer see ${widget.handle} in Explore suggestions. You can unblock them later when account management is added.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Block'))],
+      content: const Text('Blocking is not connected to the backend yet. No account data will be changed.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Continue'))],
     ));
     if (confirmed == true && mounted) {
-      widget.onBlocked();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${widget.handle} blocked in this preview.')));
-      Navigator.of(context).pop();
-    }
-  }
-
-  Future<void> _reportCreator() async {
-    const reasons = ['Spam', 'Harassment or bullying', 'Hate speech', 'Violence or dangerous content', 'Scam or impersonation', 'Other'];
-    final reason = await showDialog<String>(context: context, builder: (dialogContext) => SimpleDialog(
-      title: const Text('Report account'),
-      children: reasons.map((value) => SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, value), child: Text(value))).toList(),
-    ));
-    if (reason != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Report noted: $reason. This is a local preview; it has not been sent.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Block feature is not active yet.')));
     }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Creator profile')),
-    body: ListView(padding: const EdgeInsets.all(22), children: [
-      const SizedBox(height: 18),
-      Center(child: CircleAvatar(radius: 48, backgroundColor: const Color(0xFF49327D), child: Text(widget.name[0], style: const TextStyle(fontSize: 38, fontWeight: FontWeight.bold)))),
-      const SizedBox(height: 14),
-      Center(child: Text(widget.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-      const SizedBox(height: 4),
-      Center(child: Text(widget.handle, style: const TextStyle(color: Colors.white60))),
-      const SizedBox(height: 12),
-      Center(child: Text(widget.bio, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
-      const SizedBox(height: 22),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: const [
-        _ProfileStat(value: '12', label: 'Posts'),
-        _ProfileStat(value: '1.2K', label: 'Followers'),
-        _ProfileStat(value: '340', label: 'Following'),
-      ]),
-      const SizedBox(height: 22),
-      FilledButton.icon(onPressed: _toggleFollow, icon: Icon(_following ? Icons.check_rounded : Icons.person_add_alt_1_rounded), label: Text(_following ? 'Following' : 'Follow')),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: OutlinedButton.icon(onPressed: _blockCreator, icon: const Icon(Icons.block_rounded, size: 17), label: const Text('Block'))),
-        const SizedBox(width: 10),
-        Expanded(child: OutlinedButton.icon(onPressed: _reportCreator, icon: const Icon(Icons.flag_outlined, size: 17), label: const Text('Report'))),
-      ]),
-      const SizedBox(height: 24),
-      const Divider(color: Color(0xFF39304F)),
-      const SizedBox(height: 12),
-      const Text('Posts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      Container(height: 150, decoration: BoxDecoration(color: const Color(0xFF151827), borderRadius: BorderRadius.circular(16)), child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.grid_on_rounded, size: 32, color: Colors.white54), SizedBox(height: 8), Text('Creator posts preview', style: TextStyle(color: Colors.white60))]))),
-      const SizedBox(height: 14),
-      const Text('Demo creator profile. Follow state is stored only while this screen is running; real accounts and follower counts need backend integration.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
-    ]),
-  );
+  Widget build(BuildContext context) {
+    if (_loading) return Scaffold(appBar: AppBar(title: const Text('Creator profile')), body: const Center(child: CircularProgressIndicator()));
+    if (_error != null || _data == null) return Scaffold(
+      appBar: AppBar(title: const Text('Creator profile')),
+      body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.cloud_off_rounded, size: 42), const SizedBox(height: 10),
+        const Text('Could not load this profile.'), const SizedBox(height: 8),
+        Text(_error ?? 'Unknown error', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+        const SizedBox(height: 12), FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+      ]))),
+    );
+
+    final profile = _data!['profile'] as Map<String, dynamic>;
+    final posts = List<Map<String, dynamic>>.from(_data!['posts'] as List);
+    final name = (profile['display_name'] ?? profile['username'] ?? 'NOVA Creator').toString();
+    final handle = '@${profile['username'] ?? 'nova_creator'}';
+    final avatar = profile['avatar_url']?.toString();
+    final following = _data!['is_following'] == true;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Creator profile')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.all(20), children: [
+          const SizedBox(height: 10),
+          Center(child: CircleAvatar(radius: 48, backgroundColor: const Color(0xFF49327D),
+            backgroundImage: avatar == null || avatar.isEmpty ? null : NetworkImage(avatar),
+            child: avatar == null || avatar.isEmpty ? Text(name.isEmpty ? 'N' : name[0].toUpperCase(), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold)) : null)),
+          const SizedBox(height: 14),
+          Center(child: Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+          const SizedBox(height: 4),
+          Center(child: Text(handle, style: const TextStyle(color: Colors.white60))),
+          const SizedBox(height: 12),
+          Center(child: Text((profile['bio'] ?? '').toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
+          const SizedBox(height: 22),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            _ProfileStat(value: posts.length.toString(), label: 'POSTS'),
+            _ProfileStat(value: (_data!['followers'] ?? 0).toString(), label: 'FOLLOWERS'),
+            _ProfileStat(value: (_data!['following'] ?? 0).toString(), label: 'FOLLOWING'),
+          ]),
+          const SizedBox(height: 20),
+          FilledButton.icon(onPressed: _busy ? null : _toggleFollow,
+            icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(following ? Icons.check_rounded : Icons.person_add_alt_1_rounded),
+            label: Text(following ? 'Following' : 'Follow')),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(onPressed: _blockCreator, icon: const Icon(Icons.block_rounded, size: 17), label: const Text('Block')),
+          const SizedBox(height: 24),
+          const Text('Posts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          if (posts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 35), child: Center(child: Text('No posts yet', style: TextStyle(color: Colors.white54))))
+          else GridView.builder(
+            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: posts.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 6, mainAxisSpacing: 6),
+            itemBuilder: (context, index) {
+              final post = posts[index];
+              final url = post['media_url']?.toString() ?? '';
+              return ClipRRect(borderRadius: BorderRadius.circular(12), child: url.isNotEmpty
+                ? Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: NovaColors.panel, child: const Icon(Icons.broken_image_outlined)))
+                : Container(color: NovaColors.panel, padding: const EdgeInsets.all(8), child: Center(child: Text((post['caption'] ?? '').toString(), maxLines: 5, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10)))));
+            },
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 class _CreatePostPage extends StatefulWidget {
