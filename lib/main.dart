@@ -14,6 +14,7 @@ import 'services/fcm_service.dart';
 import 'services/social_post_service.dart';
 import 'services/social_discovery_service.dart';
 import 'services/story_service.dart';
+import 'services/reel_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1286,91 +1287,167 @@ class _ReelsPage extends StatefulWidget {
   State<_ReelsPage> createState() => _ReelsPageState();
 }
 class _ReelsPageState extends State<_ReelsPage> {
+  final ReelService _service = ReelService();
+  final PageController _pages = PageController();
   final ImagePicker _picker = ImagePicker();
-  final List<XFile> _videos = [];
-  VideoPlayerController? _controller;
+  final List<Map<String, dynamic>> _reels = [];
+  VideoPlayerController? _video;
   int _index = 0;
-  bool _loading = false;
-  bool _liked = false;
+  bool _loading = true;
+  bool _uploading = false;
+  String? _error;
   @override
-  void dispose() { _controller?.dispose(); super.dispose(); }
-  Future<void> _addVideo() async {
+  void initState() { super.initState(); _loadReels(); }
+  @override
+  void dispose() { _pages.dispose(); _video?.dispose(); super.dispose(); }
+
+  Future<void> _loadReels() async {
     try {
-      final video = await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3));
-      if (video == null || !mounted) return;
-      setState(() => _videos.add(video));
-      if (_videos.length == 1) _loadVideo(0);
-    } catch (error) {
+      final rows = await _service.loadReels();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not select video: $error')));
+      setState(() { _reels..clear()..addAll(rows); _loading = false; _error = null; _index = 0; });
+      if (_reels.isNotEmpty) await _loadVideo(0);
+    } catch (error) {
+      if (mounted) setState(() { _loading = false; _error = error.toString(); });
     }
   }
+
   Future<void> _loadVideo(int index) async {
-    if (index < 0 || index >= _videos.length) return;
-    setState(() { _index = index; _loading = true; _liked = false; });
-    final previous = _controller;
-    _controller = null;
-    await previous?.dispose();
-    final next = VideoPlayerController.file(File(_videos[index].path));
+    if (index < 0 || index >= _reels.length) return;
+    final url = _reels[index]['media_url']?.toString();
+    if (url == null || url.isEmpty) return;
+    final old = _video; _video = null; await old?.dispose();
+    if (!mounted) return;
+    final next = VideoPlayerController.networkUrl(Uri.parse(url));
     try {
       await next.initialize();
       if (!mounted) { await next.dispose(); return; }
-      next.setLooping(true);
-      await next.play();
-      setState(() { _controller = next; _loading = false; });
+      next.setLooping(true); await next.play();
+      setState(() => _video = next);
     } catch (error) {
       await next.dispose();
-      if (!mounted) return;
-      setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Video could not play: $error')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reel playback failed: $error')));
     }
   }
+
+  Future<void> _addReel() async {
+    try {
+      final picked = await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3));
+      if (picked == null || !mounted) return;
+      if (picked.path.split('.').last.toLowerCase() != 'mp4') {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please choose an MP4 video for Reels.')));
+        return;
+      }
+      final caption = TextEditingController();
+      final publish = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+        title: const Text('Publish Reel'),
+        content: TextField(controller: caption, maxLength: 2200, maxLines: 3, decoration: const InputDecoration(hintText: 'Write a caption…')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Share Reel')),
+        ],
+      ));
+      if (publish != true || !mounted) { caption.dispose(); return; }
+      setState(() => _uploading = true);
+      await _service.createReel(File(picked.path), caption.text.trim());
+      caption.dispose(); await _loadReels();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your Reel is live on NOVA.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reel upload failed: $error')));
+    } finally { if (mounted) setState(() => _uploading = false); }
+  }
+
+  Future<void> _toggleLike(Map<String, dynamic> reel) async {
+    final liked = reel['liked_by_me'] == true;
+    try {
+      await _service.toggleLike(reel['id'].toString(), liked);
+      if (!mounted) return;
+      setState(() { reel['liked_by_me'] = !liked; reel['like_count'] = ((reel['like_count'] as int?) ?? 0) + (liked ? -1 : 1); });
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Like failed: $error')));
+    }
+  }
+
+  Future<void> _comment(Map<String, dynamic> reel) async {
+    final controller = TextEditingController();
+    final body = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
+      title: const Text('Comment on Reel'),
+      content: TextField(controller: controller, autofocus: true, maxLength: 2000, maxLines: 3, decoration: const InputDecoration(hintText: 'Write a comment…')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, controller.text.trim()), child: const Text('Post')),
+      ],
+    ));
+    controller.dispose();
+    if (body == null || body.trim().isEmpty) return;
+    try {
+      await _service.addComment(reel['id'].toString(), body);
+      if (mounted) setState(() => reel['comment_count'] = ((reel['comment_count'] as int?) ?? 0) + 1);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Comment failed: $error')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final controller = _controller;
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(fit: StackFit.expand, children: [
-        if (_videos.isEmpty)
-          Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.video_library_outlined, size: 64, color: Colors.white54),
-            const SizedBox(height: 14),
-            const Text('Your Reels space', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            const Text('Choose a video from your gallery to preview.', style: TextStyle(color: Colors.white60)),
-            const SizedBox(height: 18),
-            FilledButton.icon(onPressed: _addVideo, icon: const Icon(Icons.add), label: const Text('Add your first Reel')),
-          ]))
-        else if (_loading || controller == null)
-          const Center(child: CircularProgressIndicator())
-        else
-          GestureDetector(
-            onTap: () { if (controller.value.isPlaying) { controller.pause(); } else { controller.play(); } setState(() {}); },
-            child: Center(child: AspectRatio(aspectRatio: controller.value.aspectRatio, child: VideoPlayer(controller))),
-          ),
-        Positioned(top: 18, left: 18, right: 18, child: Row(children: [
-          const Text('REELS', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 2)),
-          const Spacer(),
-          IconButton(onPressed: _addVideo, icon: const Icon(Icons.add_circle_outline, size: 28)),
-        ])),
-        if (_videos.isNotEmpty && controller != null && !_loading)
-          Positioned(right: 14, bottom: 100, child: Column(children: [
-            IconButton(onPressed: () => setState(() => _liked = !_liked), icon: Icon(_liked ? Icons.favorite : Icons.favorite_border, color: _liked ? Colors.pinkAccent : Colors.white, size: 32)),
-            Text(_liked ? 'Liked' : 'Like', style: const TextStyle(fontSize: 11)),
-            const SizedBox(height: 18),
-            IconButton(onPressed: _addVideo, icon: const Icon(Icons.video_call_outlined, size: 30)),
-            const Text('Add', style: TextStyle(fontSize: 11)),
-          ])),
-        if (_videos.length > 1)
-          Positioned(left: 14, bottom: 24, child: Row(children: [
-            IconButton(onPressed: _index > 0 ? () => _loadVideo(_index - 1) : null, icon: const Icon(Icons.skip_previous_rounded)),
-            Text('\${_index + 1} / \${_videos.length}'),
-            IconButton(onPressed: _index < _videos.length - 1 ? () => _loadVideo(_index + 1) : null, icon: const Icon(Icons.skip_next_rounded)),
-          ])),
-        if (controller != null && controller.value.isInitialized)
-          Positioned(left: 0, right: 0, bottom: 0, child: VideoProgressIndicator(controller, allowScrubbing: true, colors: const VideoProgressColors(playedColor: Color(0xFF9B72F2), bufferedColor: Colors.white30, backgroundColor: Colors.white12))),
-      ]),
-    );
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.cloud_off_rounded, size: 44, color: Colors.white54), const SizedBox(height: 10),
+      const Text('Reels could not load'), const SizedBox(height: 6),
+      Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+      const SizedBox(height: 12), FilledButton.icon(onPressed: _loadReels, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+    ])));
+    return Scaffold(backgroundColor: Colors.black, body: Stack(children: [
+      if (_reels.isEmpty)
+        Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.video_library_outlined, size: 62, color: Colors.white54), const SizedBox(height: 12),
+          const Text('No Reels yet', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6), const Text('Be the first to share a video with NOVA.', style: TextStyle(color: Colors.white60)),
+          const SizedBox(height: 18), FilledButton.icon(onPressed: _uploading ? null : _addReel, icon: const Icon(Icons.add), label: const Text('Publish first Reel')),
+        ]))
+      else
+        PageView.builder(
+          controller: _pages, scrollDirection: Axis.vertical, itemCount: _reels.length,
+          onPageChanged: (index) { setState(() => _index = index); _loadVideo(index); },
+          itemBuilder: (context, index) {
+            final reel = _reels[index];
+            final author = Map<String, dynamic>.from(reel['profiles'] as Map? ?? {});
+            final username = (author['username'] ?? 'nova_creator').toString();
+            final caption = (reel['caption'] ?? '').toString();
+            final video = index == _index ? _video : null;
+            return Stack(fit: StackFit.expand, children: [
+              if (video != null && video.value.isInitialized)
+                GestureDetector(
+                  onTap: () { video.value.isPlaying ? video.pause() : video.play(); setState(() {}); },
+                  child: FittedBox(fit: BoxFit.cover, child: SizedBox(width: video.value.size.width, height: video.value.size.height, child: VideoPlayer(video))),
+                )
+              else const ColoredBox(color: Color(0xFF080B12), child: Center(child: Icon(Icons.play_circle_outline, size: 58, color: Colors.white38))),
+              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x66000000), Colors.transparent, Color(0xCC000000)], stops: [0, .45, 1]))),
+              Positioned(left: 16, right: 82, bottom: 34, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  CircleAvatar(radius: 17, backgroundImage: author['avatar_url'] == null ? null : NetworkImage(author['avatar_url'].toString()), child: author['avatar_url'] == null ? const Icon(Icons.person, size: 17) : null),
+                  const SizedBox(width: 9), Text('@$username', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                ]),
+                if (caption.isNotEmpty) ...[const SizedBox(height: 10), Text(caption, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.3))],
+              ])),
+              Positioned(right: 12, bottom: 42, child: Column(children: [
+                IconButton(onPressed: () => _toggleLike(reel), icon: Icon(reel['liked_by_me'] == true ? Icons.favorite : Icons.favorite_border, color: reel['liked_by_me'] == true ? Colors.pinkAccent : Colors.white, size: 32)),
+                Text((reel['like_count'] ?? 0).toString(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 15),
+                IconButton(onPressed: () => _comment(reel), icon: const Icon(Icons.mode_comment_outlined, color: Colors.white, size: 29)),
+                Text((reel['comment_count'] ?? 0).toString(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              ])),
+              if (video != null && video.value.isInitialized)
+                Positioned(left: 0, right: 0, bottom: 0, child: VideoProgressIndicator(video, allowScrubbing: true, colors: const VideoProgressColors(playedColor: Color(0xFF79B8FF), bufferedColor: Colors.white30, backgroundColor: Colors.white12))),
+            ]);
+          },
+        ),
+      Positioned(top: 12, left: 16, right: 12, child: SafeArea(bottom: false, child: Row(children: [
+        const Text('NOVA REELS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 1.8)), const Spacer(),
+        if (_uploading) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+        else IconButton(onPressed: _addReel, icon: const Icon(Icons.add_circle_outline_rounded, size: 29)),
+      ]))),
+    ]));
   }
 }
 
