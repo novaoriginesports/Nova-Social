@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/fcm_service.dart';
+import '../design/nova_design.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.onContinue});
@@ -26,9 +27,9 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
   bool _showAuth = false;
   late final AnimationController _glowController;
 
-  static const _bg = Color(0xFF070510);
-  static const _violet = Color(0xFF873BFF);
-  static const _blue = Color(0xFF4D9CFF);
+  static const _bg = NovaColors.obsidian;
+  static const _violet = NovaColors.violet;
+  static const _blue = NovaColors.cyan;
   static const _muted = Color(0xFFAAA5B9);
 
   @override
