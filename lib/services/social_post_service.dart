@@ -12,10 +12,18 @@ class SocialPostService {
     return id;
   }
 
-  Future<List<Map<String, dynamic>>> loadFeed({int limit = 50}) async {
-    final rows = await _client.from('posts')
-      .select('id,user_id,caption,media_url,media_path,media_type,created_at,profiles!posts_user_id_fkey(username,display_name,avatar_url)')
-      .order('created_at', ascending: false).limit(limit);
+  Future<List<Map<String, dynamic>>> loadFeed({
+    int limit = 50,
+    bool followingOnly = false,
+  }) async {
+    final uid = _uid;
+    final columns = 'id,user_id,caption,media_url,media_path,media_type,created_at,profiles!posts_user_id_fkey(username,display_name,avatar_url)';
+    final rows = followingOnly
+        ? await _loadFollowingPosts(uid, columns, limit)
+        : await _client.from('posts')
+            .select(columns)
+            .order('created_at', ascending: false)
+            .limit(limit);
     final posts = List<Map<String, dynamic>>.from(rows);
     if (posts.isEmpty) return posts;
 
@@ -46,6 +54,28 @@ class SocialPostService {
       final id = p['id'] as String;
       return {...p, 'like_count': likeCounts[id] ?? 0, 'comment_count': commentCounts[id] ?? 0, 'liked_by_me': likedByMe.contains(id)};
     }).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadFollowingPosts(
+    String uid,
+    String columns,
+    int limit,
+  ) async {
+    final followRows = await _client
+        .from('follows')
+        .select('following_id')
+        .eq('follower_id', uid);
+    final authorIds = <String>{
+      uid,
+      ...followRows.map((row) => row['following_id'].toString()),
+    };
+    final rows = await _client
+        .from('posts')
+        .select(columns)
+        .inFilter('user_id', authorIds.toList())
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return List<Map<String, dynamic>>.from(rows);
   }
 
   Future<void> createPost({required String caption, File? image}) async {
