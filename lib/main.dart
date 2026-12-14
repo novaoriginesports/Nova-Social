@@ -901,7 +901,6 @@ class _StoryViewerPage extends StatefulWidget {
   final List<Map<String, dynamic>> stories;
   final int initialIndex;
   final StoryService service;
-
   @override
   State<_StoryViewerPage> createState() => _StoryViewerPageState();
 }
@@ -909,6 +908,13 @@ class _StoryViewerPage extends StatefulWidget {
 class _StoryViewerPageState extends State<_StoryViewerPage> {
   late final PageController _controller;
   late int _index;
+  int _views = 0;
+  bool _loadingViews = false;
+  static const _reactions = ['❤️','🔥','😂','😍','👏'];
+
+  Map<String, dynamic> get _current => widget.stories[_index];
+  Map<String, dynamic> get _profile => Map<String, dynamic>.from(_current['profile'] as Map? ?? {});
+  bool get _isOwner => _current['user_id'] == Supabase.instance.client.auth.currentUser?.id;
 
   @override
   void initState() {
@@ -916,118 +922,115 @@ class _StoryViewerPageState extends State<_StoryViewerPage> {
     _index = widget.initialIndex;
     _controller = PageController(initialPage: widget.initialIndex);
     _markCurrentSeen();
+    _loadViews();
   }
 
   Future<void> _markCurrentSeen() async {
-    try { await widget.service.markSeen(widget.stories[_index]['id'].toString()); } catch (_) {}
+    try { await widget.service.markSeen(_current['id'].toString()); } catch (_) {}
+  }
+
+  Future<void> _loadViews() async {
+    if (!_isOwner) { if (mounted) setState(() => _views = 0); return; }
+    setState(() => _loadingViews = true);
+    try {
+      final count = await widget.service.viewCount(_current['id'].toString());
+      if (mounted) setState(() { _views = count; _loadingViews = false; });
+    } catch (_) {
+      if (mounted) setState(() => _loadingViews = false);
+    }
+  }
+
+  Future<void> _onPageChanged(int value) async {
+    setState(() { _index = value; _views = 0; });
+    await _markCurrentSeen();
+    await _loadViews();
   }
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  void dispose() { _controller.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
+    final profile = _profile;
+    final username = (profile['username'] ?? 'nova_creator').toString();
+    final avatar = profile['avatar_url']?.toString();
+    final caption = (_current['caption'] ?? '').toString();
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-        child: Stack(
-          children: [
-            PageView.builder(
-              controller: _controller,
-              itemCount: widget.stories.length,
-              onPageChanged: (value) { setState(() => _index = value); _markCurrentSeen(); },
-              itemBuilder: (context, index) => Center(
-                child: widget.stories[index]['media_type'] == 'video'
-                  ? _StoryVideoPlayer(url: widget.stories[index]['media_url'].toString())
-                  : InteractiveViewer(child: Image.network(
-                      widget.stories[index]['media_url'].toString(),
-                      fit: BoxFit.contain, width: double.infinity, height: double.infinity,
-                      errorBuilder: (_, __, ___) => const Center(child: Text('This story image is no longer available.')),
-                    )),
-              ),
+        child: Stack(children: [
+          PageView.builder(
+            controller: _controller,
+            itemCount: widget.stories.length,
+            onPageChanged: _onPageChanged,
+            itemBuilder: (context, index) => Center(
+              child: widget.stories[index]['media_type'] == 'video'
+                ? _StoryVideoPlayer(url: widget.stories[index]['media_url'].toString())
+                : InteractiveViewer(child: Image.network(
+                    widget.stories[index]['media_url'].toString(),
+                    fit: BoxFit.contain, width: double.infinity, height: double.infinity,
+                    errorBuilder: (_, __, ___) => const Center(child: Text('This story image is no longer available.')),
+                  )),
             ),
-            Positioned(
-              top: 12, left: 16, right: 16,
-              child: Row(
-                children: List.generate(widget.stories.length, (i) => Expanded(
-                  child: Container(
-                    height: 3,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: BoxDecoration(
-                      color: i <= _index ? Colors.white : Colors.white38,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                )),
+          ),
+          Positioned(
+            top: 12, left: 16, right: 16,
+            child: Row(children: List.generate(widget.stories.length, (i) => Expanded(
+              child: Container(
+                height: 3, margin: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(color: i <= _index ? Colors.white : Colors.white38, borderRadius: BorderRadius.circular(8)),
               ),
-            ),
-            Positioned(
-              top: 25, left: 14, right: 8,
-              child: Row(
-                children: [
-                  const CircleAvatar(
-                    radius: 17,
-                    backgroundColor: Color(0xFF49327D),
-                    child: Icon(Icons.person, size: 18),
-                  ),
-                  const SizedBox(width: 9),
-                  const Expanded(
-                    child: Text('Your story', style: TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-            ),
+            ))),
+          ),
+          Positioned(
+            top: 25, left: 14, right: 8,
+            child: Row(children: [
+              CircleAvatar(radius: 17, backgroundImage: avatar == null ? null : NetworkImage(avatar),
+                child: avatar == null ? Text(username.isEmpty ? 'N' : username[0].toUpperCase()) : null),
+              const SizedBox(width: 9),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('@$username', style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(_isOwner ? 'Your story' : 'NOVA story', style: const TextStyle(fontSize: 10, color: Colors.white70)),
+              ])),
+              if (_isOwner) Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.visibility_outlined, size: 17, color: Colors.white70),
+                const SizedBox(width: 4),
+                Text(_loadingViews ? '…' : '$_views', style: const TextStyle(fontSize: 12)),
+              ]),
+              IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
+            ]),
+          ),
+          if (caption.isNotEmpty)
+            Positioned(left: 18, right: 18, bottom: _isOwner ? 86 : 76,
+              child: Text(caption, maxLines: 4, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, shadows: [Shadow(color: Colors.black87, blurRadius: 8)]))),
+          if (!_isOwner)
             Positioned(
               bottom: 22, left: 16, right: 16,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: ['❤️','🔥','😂','😍','👏'].map((emoji) => InkWell(
-                  borderRadius: BorderRadius.circular(28),
-                  onTap: () async {
-                    try {
-                      await widget.service.react(widget.stories[_index]['id'].toString(), emoji);
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reacted $emoji')));
-                    } catch (error) {
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reaction failed: $error')));
-                    }
-                  },
-                  child: Padding(padding: const EdgeInsets.all(8), child: Text(emoji, style: const TextStyle(fontSize: 27))),
-                )).toList(),
-              ),
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: _reactions.map((emoji) => InkWell(
+                borderRadius: BorderRadius.circular(28),
+                onTap: () async {
+                  try {
+                    await widget.service.react(_current['id'].toString(), emoji);
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reacted $emoji')));
+                  } catch (error) {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reaction failed: $error')));
+                  }
+                },
+                child: Padding(padding: const EdgeInsets.all(8), child: Text(emoji, style: const TextStyle(fontSize: 27))),
+              )).toList()),
             ),
-            if (_index > 0)
-              Positioned(
-                left: 0, top: 80, bottom: 30, width: 70,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: () => _controller.previousPage(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOut,
-                  ),
-                ),
-              ),
-            if (_index < widget.stories.length - 1)
-              Positioned(
-                right: 0, top: 80, bottom: 30, width: 70,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: () => _controller.nextPage(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOut,
-                  ),
-                ),
-              ),
-          ],
-        ),
+          if (_index > 0)
+            Positioned(left: 0, top: 80, bottom: 30, width: 70,
+              child: GestureDetector(behavior: HitTestBehavior.translucent,
+                onTap: () => _controller.previousPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut))),
+          if (_index < widget.stories.length - 1)
+            Positioned(right: 0, top: 80, bottom: 30, width: 70,
+              child: GestureDetector(behavior: HitTestBehavior.translucent,
+                onTap: () => _controller.nextPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut))),
+        ]),
       ),
     );
   }
