@@ -439,9 +439,11 @@ class _ExplorePageState extends State<_ExplorePage> {
     super.dispose();
   }
 
-  Future<void> _loadPeople() async {
+  Future<void> _loadPeople({String query = ''}) async {
     try {
-      final people = await _service.loadPeople();
+      final people = query.trim().isEmpty
+          ? await _service.loadPeople()
+          : await _service.searchPeople(query);
       if (!mounted) return;
       setState(() {
         _people = people;
@@ -506,6 +508,7 @@ class _ExplorePageState extends State<_ExplorePage> {
           TextField(
             controller: _search,
             onChanged: (_) => setState(() {}),
+            onSubmitted: (value) => _loadPeople(query: value),
             decoration: InputDecoration(
               hintText: 'Search username, name or bio…',
               prefixIcon: const Icon(Icons.search_rounded),
@@ -514,7 +517,7 @@ class _ExplorePageState extends State<_ExplorePage> {
                   : IconButton(
                       onPressed: () {
                         _search.clear();
-                        setState(() {});
+                        _loadPeople();
                       },
                       icon: const Icon(Icons.close_rounded),
                     ),
