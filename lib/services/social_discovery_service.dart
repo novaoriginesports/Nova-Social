@@ -27,6 +27,22 @@ class SocialDiscoveryService {
     return List<Map<String, dynamic>>.from(rows);
   }
 
+  /// Searches creator profiles on the server; results are bounded and include
+  /// follower counts plus the current viewer's follow state.
+  Future<List<Map<String, dynamic>>> searchPeople(
+    String query, {
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    _uid;
+    final rows = await _client.rpc('nova_search_people', params: {
+      'p_query': query.trim(),
+      'p_limit': limit.clamp(1, 100),
+      'p_offset': offset < 0 ? 0 : offset,
+    });
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
   /// Idempotent follow/unfollow so repeated taps or retries do not create
   /// duplicate-key failures.
   Future<void> setFollowing(String targetUserId, bool follow) async {
