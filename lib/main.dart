@@ -882,6 +882,38 @@ class _CreatePostPageState extends State<_CreatePostPage> {
   }
 }
 
+class _CreateChoice extends StatelessWidget {
+  const _CreateChoice({required this.icon, required this.title, required this.subtitle, required this.colors, required this.onTap});
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final List<Color> colors;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(19),
+      child: Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(19),
+          color: Colors.white.withOpacity(.035),
+          border: Border.all(color: colors.first.withOpacity(.35)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(width: 38, height: 38, decoration: BoxDecoration(borderRadius: BorderRadius.circular(13), gradient: LinearGradient(colors: colors), boxShadow: [BoxShadow(color: colors.first.withOpacity(.22), blurRadius: 15)]), child: Icon(icon, color: Colors.white, size: 20)),
+          const SizedBox(height: 12),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+          const SizedBox(height: 3),
+          Text(subtitle, style: const TextStyle(color: NovaColors.muted, fontSize: 10)),
+        ]),
+      ),
+    ),
+  );
+}
+
 class _StoryBubble extends StatelessWidget {
   const _StoryBubble({required this.label, required this.onTap, this.isAdd = false});
   final String label;
