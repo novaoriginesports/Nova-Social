@@ -9,19 +9,19 @@ class UserProfileService {
 
   String get uid {
     final user = _client.auth.currentUser;
-    if (user == null) throw StateError('Sign in to manage your NOVA profile.');
+    if (user == null) throw StateError('Sign in to manage your LUMIO profile.');
     return user.id;
   }
 
   Future<Map<String, dynamic>> loadOrCreate() async {
     final user = _client.auth.currentUser;
-    if (user == null) throw StateError('Sign in to manage your NOVA profile.');
+    if (user == null) throw StateError('Sign in to manage your LUMIO profile.');
 
     final existing = await _client.from('profiles').select().eq('id', user.id).maybeSingle();
     if (existing != null) return Map<String, dynamic>.from(existing);
 
     final rawName = (user.userMetadata?['display_name'] as String?)?.trim();
-    final displayName = (rawName == null || rawName.isEmpty) ? 'NOVA Creator' : rawName;
+    final displayName = (rawName == null || rawName.isEmpty) ? 'LUMIO Creator' : rawName;
     final emailName = (user.email?.split('@').first ?? 'nova_user')
         .replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
     final base = emailName.length > 22 ? emailName.substring(0, 22) : emailName;
@@ -30,7 +30,7 @@ class UserProfileService {
       'id': user.id,
       'username': username,
       'display_name': displayName,
-      'bio': 'Welcome to my NOVA SOCIAL profile ✨',
+      'bio': 'Welcome to my LUMIO profile ✨',
       'avatar_url': user.userMetadata?['avatar_url'],
     };
     await _client.from('profiles').upsert(data, onConflict: 'id');
