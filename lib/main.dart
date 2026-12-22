@@ -7,6 +7,7 @@ import 'firebase_options.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'screens/auth_screen.dart';
+import 'widgets/liquid_glass.dart';
 import 'services/user_profile_service.dart';
 import 'services/social_content_service.dart';
 import 'services/fcm_service.dart';
@@ -90,46 +91,81 @@ class _SocialHomePageState extends State<SocialHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF070A12),
-        title: const Text('LUMIO',
-            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.4)),
-        actions: [
-          IconButton(
-            tooltip: widget.isDark ? 'Switch to light theme' : 'Switch to dark theme',
-            onPressed: widget.onToggleTheme,
-            icon: Icon(widget.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
-          ),
-          IconButton(
-            tooltip: 'Messages',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _ChatsPage())),
-            icon: const Icon(Icons.chat_bubble_outline_rounded),
-          ),
-          IconButton(
-            tooltip: 'Saved posts',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _SavedPostsPage(posts: List<Map<String, String>>.from(_savedPosts)))),
-            icon: const Icon(Icons.bookmark_border_rounded),
-          ),
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _NotificationsPage())),
-            icon: const Icon(Icons.notifications_none_rounded),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: _buildTab(),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (value) => setState(() => _tab = value),
-        destinations: List.generate(
-          _tabs.length,
-          (index) => NavigationDestination(
-            icon: Icon(_icons[index]),
-            label: _tabs[index],
+      backgroundColor: const Color(0xFF080A12),
+      extendBody: true,
+      body: LumioBackdrop(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 16, 14),
+                child: Row(
+                  children: [
+                    const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('LUMIO', style: TextStyle(
+                          fontSize: 25, fontWeight: FontWeight.w900,
+                          letterSpacing: 2.2, color: Colors.white,
+                        )),
+                        SizedBox(height: 1),
+                        Text('YOUR WORLD, IN MOTION', style: TextStyle(
+                          fontSize: 8, letterSpacing: 2.0,
+                          fontWeight: FontWeight.w700, color: Color(0xFFB9B7D8),
+                        )),
+                      ],
+                    ),
+                    const Spacer(),
+                    LiquidGlassSurface(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                      radius: 28,
+                      blur: 18,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        _topAction(
+                          icon: widget.isDark ? Icons.wb_sunny_outlined : Icons.dark_mode_outlined,
+                          tooltip: 'Switch appearance',
+                          onPressed: widget.onToggleTheme,
+                        ),
+                        _topAction(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          tooltip: 'Messages',
+                          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _ChatsPage())),
+                        ),
+                        _topAction(
+                          icon: Icons.bookmark_border_rounded,
+                          tooltip: 'Saved posts',
+                          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _SavedPostsPage(posts: List<Map<String, String>>.from(_savedPosts)))),
+                        ),
+                        _topAction(
+                          icon: Icons.notifications_none_rounded,
+                          tooltip: 'Notifications',
+                          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _NotificationsPage())),
+                        ),
+                      ]),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(child: _buildTab()),
+            ],
           ),
         ),
       ),
+      bottomNavigationBar: LumioBottomDock(
+        selectedIndex: _tab,
+        onSelected: (value) => setState(() => _tab = value),
+      ),
+    );
+  }
+
+  Widget _topAction({required IconData icon, required String tooltip, required VoidCallback onPressed}) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 39, height: 40),
+      icon: Icon(icon, size: 19, color: const Color(0xFFF1F0FF)),
     );
   }
 
@@ -301,18 +337,49 @@ class _HomeFeedPageState extends State<_HomeFeedPage> {
         if (posts.isEmpty) {
           return RefreshIndicator(
             onRefresh: _refresh,
-            child: ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [
-              SizedBox(height: 150),
-              Icon(Icons.auto_awesome_rounded, size: 52, color: Color(0xFFC6D0FF)),
-              SizedBox(height: 18),
-              Center(child: Text('Your LUMIO feed starts here', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-              SizedBox(height: 8),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 28),
-                child: Text('Real posts from LUMIO members will appear here. Follow people or publish the first post.',
-                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, height: 1.45)),
-              ),
-            ]),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(22, 48, 22, 120),
+              children: [
+                const SizedBox(height: 42),
+                const Icon(Icons.auto_awesome_rounded, size: 42, color: Color(0xFFD9D7FF)),
+                const SizedBox(height: 24),
+                const Text('A fresh feed.\nA world to discover.', textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 29, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -0.8)),
+                const SizedBox(height: 12),
+                const Text('Your LUMIO story begins with the people you follow and the moments you share.',
+                  textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB8B6C9), height: 1.5, fontSize: 14)),
+                const SizedBox(height: 30),
+                LiquidGlassSurface(
+                  radius: 30, blur: 20,
+                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 26),
+                  child: Column(children: [
+                    Container(
+                      width: 76, height: 76,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                          colors: [Color(0xFFB6B8FF), Color(0xFF8B7CFF), Color(0xFF65D8E8)]),
+                        boxShadow: [BoxShadow(color: Color(0xFF8B7CFF).withValues(alpha: .28), blurRadius: 30, spreadRadius: 2)],
+                      ),
+                      child: const Icon(Icons.add_rounded, size: 38, color: Color(0xFF10111B)),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text('Be the first to share', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 7),
+                    const Text('No sample accounts. No pretend activity. Just real people and real posts.',
+                      textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB8B6C9), height: 1.45)),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.explore_rounded),
+                      label: const Text('Discover people'),
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD5D3FF), foregroundColor: const Color(0xFF17152B)),
+                    ),
+                  ]),
+                ),
+              ],
+            ),
           );
         }
         return RefreshIndicator(
@@ -889,14 +956,14 @@ class _CreatePostPageState extends State<_CreatePostPage> {
       children: [
         Text('Create a post', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
-        const Text('Write something to share with the NOVA community.', style: TextStyle(color: Colors.white60)),
+        const Text('A thought, a moment, a frame — make it yours.', style: TextStyle(color: Colors.white60)),
         const SizedBox(height: 20),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF151827),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFF39304F)),
+            color: const Color(0xFFB7B7D0).withValues(alpha: .075),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: Colors.white.withValues(alpha: .15)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -939,7 +1006,7 @@ class _CreatePostPageState extends State<_CreatePostPage> {
           label: Text(_publishing ? 'Publishing…' : 'Publish post'),
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(52),
-            backgroundColor: const Color(0xFF7650C8),
+            backgroundColor: const Color(0xFFD5D3FF), foregroundColor: const Color(0xFF17152B),
           ),
         ),
         const SizedBox(height: 10),
