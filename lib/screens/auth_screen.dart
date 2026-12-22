@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/fcm_service.dart';
+import '../widgets/liquid_glass.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.onContinue});
@@ -115,6 +116,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF070A12),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -124,7 +126,10 @@ class _AuthScreenState extends State<AuthScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
+                  LiquidGlassSurface(
+                    padding: const EdgeInsets.all(12),
+                    radius: 28,
+                    child: Container(
                     height: 82,
                     width: 82,
                     alignment: Alignment.center,
@@ -134,8 +139,9 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     child: const Icon(Icons.bubble_chart_rounded, size: 48, color: Colors.white),
                   ),
+                  ),
                   const SizedBox(height: 25),
-                  const Text('NOVA SOCIAL', textAlign: TextAlign.center,
+                  const Text('LUMIO', textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900, letterSpacing: 2)),
                   const SizedBox(height: 8),
                   Text(_isSignUp ? 'Create your account and join the community.' : 'Connect with people. Share your world.',
@@ -159,7 +165,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         onPressed: () => setState(() => _hidePassword = !_hidePassword),
                         icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                       ),
-                      filled: true, fillColor: const Color(0xFF151827),
+                      filled: true, fillColor: const Color(0xFF252B3B),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
                     ),
                   ),
@@ -183,15 +189,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height: 15),
                   TextButton(
                     onPressed: () => setState(() => _isSignUp = !_isSignUp),
-                    child: Text(_isSignUp ? 'Already have an account? Sign in' : 'New to NOVA? Create an account'),
-                  ),
-                  const SizedBox(height: 22),
-                  OutlinedButton.icon(
-                    onPressed: widget.onContinue,
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: const Text('Preview app without signing in'),
-                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                    child: Text(_isSignUp ? 'Already have an account? Sign in' : 'New to LUMIO? Create an account'),
                   ),
                   const SizedBox(height: 14),
                   const Text('Secure email authentication powered by Supabase.',
