@@ -39,6 +39,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Generate missing Android Gradle scaffold
         run: bash tool/prepare_android.sh
 
@@ -56,8 +59,24 @@ jobs:
             echo "No test files found; skipping flutter test."
           fi
 
-      - name: Build release APK
-        run: flutter build apk --release
+      - name: Build release APK (retry transient repository errors)
+        shell: bash
+        run: |
+          set +e
+          for attempt in 1 2 3 4; do
+            echo "Release build attempt ${attempt}/4"
+            flutter build apk --release
+            result=$?
+            if [ "$result" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed (exit $result). Waiting ${delay}s before retry."
+              sleep "$delay"
+            fi
+          done
+          exit "$result"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
