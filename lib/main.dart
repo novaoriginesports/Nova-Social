@@ -1790,9 +1790,12 @@ class _ProfilePageState extends State<_ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final avatar = _avatarPath;
-    final ImageProvider? avatarImage = avatar != null
-        ? FileImage(File(avatar))
-        : (_avatarUrl != null && _avatarUrl!.isNotEmpty ? NetworkImage(_avatarUrl!) : null);
+    ImageProvider<Object>? avatarImage;
+    if (avatar != null && avatar.isNotEmpty) {
+      avatarImage = FileImage(File(avatar)) as ImageProvider<Object>;
+    } else if (_avatarUrl != null && _avatarUrl!.isNotEmpty) {
+      avatarImage = NetworkImage(_avatarUrl!) as ImageProvider<Object>;
+    }
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 125),
       children: [
