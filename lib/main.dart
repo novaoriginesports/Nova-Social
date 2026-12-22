@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'screens/auth_screen.dart';
 import 'services/user_profile_service.dart';
+import 'services/social_content_service.dart';
 import 'services/fcm_service.dart';
 
 Future<void> main() async {
@@ -133,17 +134,30 @@ class _SocialHomePageState extends State<SocialHomePage> {
   }
 
   Widget _buildTab() {
+    if (_tab == 0) return const _HomeFeedPage();
     if (_tab == 1) return const _ExplorePage();
     if (_tab == 2) {
-      return _CreatePostPage(onPublish: (caption, imagePath) {
-        setState(() => _tab = 0);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Publishing will be enabled when the post service is connected.')),
-        );
+      return _CreatePostPage(onPublish: (caption, imagePath) async {
+        try {
+          await SocialContentService().createPost(
+            caption: caption,
+            image: imagePath == null ? null : File(imagePath),
+          );
+          if (!mounted) return;
+          setState(() => _tab = 0);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Your post is live on LUMIO.')),
+          );
+        } catch (error) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Post could not be published: $error')),
+          );
+        }
       });
     }
     if (_tab == 3) return const _ReelsPage();
-    if (_tab == 4) return _ProfilePage(posts: const []);
+    if (_tab == 4) return const _ProfilePage();
 
     return Center(
       child: Padding(
@@ -228,6 +242,139 @@ class _SocialHomePageState extends State<SocialHomePage> {
 
 
 
+class _HomeFeedPage extends StatefulWidget {
+  const _HomeFeedPage({super.key});
+  @override
+  State<_HomeFeedPage> createState() => _HomeFeedPageState();
+}
+
+class _HomeFeedPageState extends State<_HomeFeedPage> {
+  final SocialContentService _service = SocialContentService();
+  late Future<List<Map<String, dynamic>>> _feed;
+
+  @override
+  void initState() {
+    super.initState();
+    _feed = _service.loadFeed();
+  }
+
+  Future<void> _refresh() async {
+    final next = _service.loadFeed();
+    setState(() => _feed = next);
+    await next;
+  }
+
+  String _timeLabel(dynamic value) {
+    if (value == null) return '';
+    final date = DateTime.tryParse(value.toString())?.toLocal();
+    if (date == null) return '';
+    final diff = DateTime.now().difference(date);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inHours < 1) return diff.inMinutes.toString() + 'm ago';
+    if (diff.inDays < 1) return diff.inHours.toString() + 'h ago';
+    return diff.inDays.toString() + 'd ago';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _feed,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.cloud_off_rounded, size: 48, color: Colors.white54),
+              const SizedBox(height: 12),
+              const Text('Your feed could not load', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Text(snapshot.error.toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+            ]),
+          ));
+        }
+        final posts = snapshot.data ?? [];
+        if (posts.isEmpty) {
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [
+              SizedBox(height: 150),
+              Icon(Icons.auto_awesome_rounded, size: 52, color: Color(0xFFC6D0FF)),
+              SizedBox(height: 18),
+              Center(child: Text('Your LUMIO feed starts here', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+              SizedBox(height: 8),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 28),
+                child: Text('Real posts from LUMIO members will appear here. Follow people or publish the first post.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, height: 1.45)),
+              ),
+            ]),
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+            itemCount: posts.length,
+            itemBuilder: (context, index) {
+              final post = posts[index];
+              final profile = post['profiles'] is Map
+                  ? Map<String, dynamic>.from(post['profiles'] as Map)
+                  : <String, dynamic>{};
+              final name = (profile['display_name'] as String?)?.trim();
+              final username = (profile['username'] as String?) ?? 'lumio_user';
+              final shownName = name == null || name.isEmpty ? username : name;
+              final avatarUrl = profile['avatar_url'] as String?;
+              final mediaUrl = post['resolved_media_url'] as String?;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF111522),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.white.withOpacity(.06)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: const Color(0xFF49327D),
+                      backgroundImage: avatarUrl == null || avatarUrl.isEmpty ? null : NetworkImage(avatarUrl),
+                      child: avatarUrl == null || avatarUrl.isEmpty ? Text(shownName.isEmpty ? '?' : shownName[0].toUpperCase()) : null,
+                    ),
+                    title: Text(shownName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('@' + username + ' · ' + _timeLabel(post['created_at']),
+                        style: const TextStyle(fontSize: 11, color: Colors.white60)),
+                  ),
+                  if (mediaUrl != null && mediaUrl.isNotEmpty)
+                    Image.network(
+                      mediaUrl,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox(
+                        height: 180,
+                        child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white54, size: 36)),
+                      ),
+                    ),
+                  if ((post['caption'] as String?)?.isNotEmpty == true)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                      child: Text(post['caption'] as String, style: const TextStyle(height: 1.4)),
+                    ),
+                ]),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _NotificationsPage extends StatefulWidget {
   const _NotificationsPage({super.key});
   @override
@@ -235,13 +382,7 @@ class _NotificationsPage extends StatefulWidget {
 }
 class _NotificationsPageState extends State<_NotificationsPage> {
   String _filter = 'All';
-  final List<Map<String, dynamic>> _items = [
-    {'name':'Meera Kapoor','action':'liked your post.','time':'2 min ago','type':'Likes','icon':Icons.favorite_rounded,'color':Colors.pinkAccent,'read':false},
-    {'name':'Aarav Sharma','action':'started following you.','time':'18 min ago','type':'Follows','icon':Icons.person_add_alt_1_rounded,'color':Color(0xFF9B72F2),'read':false},
-    {'name':'Kabir Singh','action':'commented: “This is awesome!”','time':'1 hour ago','type':'Comments','icon':Icons.chat_bubble_rounded,'color':Color(0xFF55A7E8),'read':false},
-    {'name':'Ishita Verma','action':'mentioned you in a comment.','time':'3 hours ago','type':'Comments','icon':Icons.alternate_email_rounded,'color':Color(0xFFEFAD55),'read':true},
-    {'name':'Dev Malhotra','action':'liked your reel.','time':'Yesterday','type':'Likes','icon':Icons.play_circle_fill_rounded,'color':Colors.pinkAccent,'read':true},
-  ];
+  final List<Map<String, dynamic>> _items = [];
   void _markAllRead() => setState(() {
     for (final item in _items) { item['read'] = true; }
   });
@@ -326,12 +467,7 @@ class _ChatsPage extends StatefulWidget {
 
 class _ChatsPageState extends State<_ChatsPage> {
   final TextEditingController _search = TextEditingController();
-  static const chats = [
-    {'name':'Aarav Sharma','handle':'@aarav','message':'Hey! Welcome to NOVA 👋','time':'2m','online':'yes'},
-    {'name':'Meera Kapoor','handle':'@meera.k','message':'That photo looks amazing!','time':'18m','online':'yes'},
-    {'name':'Kabir Singh','handle':'@kabir.play','message':'Let’s team up this weekend','time':'1h','online':'no'},
-    {'name':'Ishita Verma','handle':'@ishita.v','message':'Thanks for sharing ✨','time':'3h','online':'no'},
-  ];
+  static const List<Map<String, String>> chats = [];
   @override
   void dispose() { _search.dispose(); super.dispose(); }
   @override
@@ -445,193 +581,186 @@ class _ExplorePage extends StatefulWidget {
   @override
   State<_ExplorePage> createState() => _ExplorePageState();
 }
+
 class _ExplorePageState extends State<_ExplorePage> {
   final TextEditingController _search = TextEditingController();
-  String _category = 'For you';
-  final Set<String> _following = {};
-  final Set<String> _blocked = {};
-  static const List<Map<String, String>> _creators = [
-    {'name': 'Aarav Sharma', 'handle': '@aarav', 'bio': 'Gaming • Creator • Good vibes'},
-    {'name': 'Meera Kapoor', 'handle': '@meera.k', 'bio': 'Photography & everyday stories'},
-    {'name': 'Kabir Singh', 'handle': '@kabir.play', 'bio': 'Esports player | Streamer'},
-    {'name': 'Ishita Verma', 'handle': '@ishita.v', 'bio': 'Art, design and lifestyle'},
-  ];
-  static const List<Map<String, String>> _items = [
-    {'title': 'Creative studio', 'creator': '@nova.creators', 'category': 'Art', 'tag': 'CREATE', 'colors': 'purple'},
-    {'title': 'Street moments', 'creator': '@urban.frames', 'category': 'Photography', 'tag': 'FRAME', 'colors': 'pink'},
-    {'title': 'Gaming zone', 'creator': '@nova.esports', 'category': 'Gaming', 'tag': 'PLAY', 'colors': 'blue'},
-    {'title': 'Daily inspiration', 'creator': '@mindful.days', 'category': 'Lifestyle', 'tag': 'INSPIRE', 'colors': 'orange'},
-    {'title': 'Music corner', 'creator': '@soundwave', 'category': 'Music', 'tag': 'SOUND', 'colors': 'purple'},
-    {'title': 'Design lab', 'creator': '@pixel.lab', 'category': 'Art', 'tag': 'DESIGN', 'colors': 'blue'},
-  ];
+  final SocialContentService _service = SocialContentService();
+  Future<List<Map<String, dynamic>>>? _results;
+  Set<String> _following = {};
+  bool _followingLoaded = false;
+  final Set<String> _busy = {};
+
   @override
-  void dispose() { _search.dispose(); super.dispose(); }
+  void initState() {
+    super.initState();
+    _results = _service.searchProfiles('');
+    _loadFollowing();
+  }
+
+  Future<void> _loadFollowing() async {
+    try {
+      final ids = await _service.loadFollowingIds();
+      if (!mounted) return;
+      setState(() {
+        _following = ids;
+        _followingLoaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _followingLoaded = true);
+    }
+  }
+
+  void _searchProfiles(String value) {
+    setState(() => _results = _service.searchProfiles(value));
+  }
+
+  Future<void> _toggleFollow(String userId) async {
+    if (_busy.contains(userId)) return;
+    setState(() => _busy.add(userId));
+    try {
+      final followed = await _service.toggleFollow(userId);
+      if (!mounted) return;
+      setState(() {
+        if (followed) {
+          _following.add(userId);
+        } else {
+          _following.remove(userId);
+        }
+        _busy.remove(userId);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy.remove(userId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Follow update failed: $error')),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final query = _search.text.trim().toLowerCase();
-    final matchingCreators = _creators.where((creator) => !_blocked.contains(creator['handle']) && (query.isEmpty || creator.values.any((value) => value.toLowerCase().contains(query)))).toList();
-    final hashtags = ['#novasocial', '#gaming', '#photography', '#art', '#music', '#esports', '#creatorlife'];
-    final matchingHashtags = hashtags.where((tag) => query.isEmpty || tag.contains(query.startsWith('#') ? query : '#$query')).toList();
-    final filtered = _items.where((item) {
-      final matchesCategory = _category == 'For you' || item['category'] == _category;
-      final matchesQuery = query.isEmpty || item.values.any((value) => value.toLowerCase().contains(query)) || hashtags.any((tag) => tag.contains(query.startsWith('#') ? query : '#$query')) && item['category']!.toLowerCase().contains(query.replaceFirst('#', ''));
-      return matchesCategory && matchesQuery;
-    }).toList();
-    return CustomScrollView(slivers: [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
-        sliver: SliverToBoxAdapter(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Explore', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 5),
-            const Text('Discover creators, communities and fresh ideas.', style: TextStyle(color: Colors.white60)),
-            const SizedBox(height: 18),
-            TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: 'Search creators, topics…',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _search.text.isEmpty ? null : IconButton(
-                  onPressed: () { _search.clear(); setState(() {}); },
-                  icon: const Icon(Icons.close_rounded),
-                ),
-                filled: true, fillColor: const Color(0xFF151827),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-              ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 20, 18, 28),
+      children: [
+        const Text('Explore', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 5),
+        const Text('Find real people on LUMIO.', style: TextStyle(color: Colors.white60)),
+        const SizedBox(height: 18),
+        TextField(
+          controller: _search,
+          onChanged: _searchProfiles,
+          decoration: InputDecoration(
+            hintText: 'Search by name or username',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _search.text.isEmpty ? null : IconButton(
+              onPressed: () {
+                _search.clear();
+                _searchProfiles('');
+              },
+              icon: const Icon(Icons.close_rounded),
             ),
-            const SizedBox(height: 14),
-            SizedBox(height: 42, child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: ['For you', 'Art', 'Photography', 'Gaming', 'Lifestyle', 'Music'].map((category) => Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(category), selected: _category == category,
-                  onSelected: (_) => setState(() => _category = category),
-                  selectedColor: const Color(0xFF7650C8), backgroundColor: const Color(0xFF151827),
-                ),
-              )).toList(),
-            )),
-            const SizedBox(height: 12),
-            const Text('Trending hashtags', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 6, children: matchingHashtags.map((tag) => ActionChip(
-              label: Text(tag),
-              onPressed: () { _search.text = tag; _search.selection = TextSelection.collapsed(offset: _search.text.length); setState(() {}); },
-              backgroundColor: const Color(0xFF29213E),
-              side: BorderSide.none,
-              labelStyle: const TextStyle(color: Color(0xFFD5C4FF), fontSize: 12),
-            )).toList()),
-            const SizedBox(height: 12),
-          ],
-        )),
-      ),
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Suggested creators', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            ...matchingCreators.map((creator) {
-              final handle = creator['handle']!;
-              final isFollowing = _following.contains(handle);
-              return Container(
-                margin: const EdgeInsets.only(bottom: 9),
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(color: const Color(0xFF151827), borderRadius: BorderRadius.circular(15)),
-                child: Row(children: [
-                  CircleAvatar(radius: 23, backgroundColor: const Color(0xFF49327D), child: Text(creator['name']![0], style: const TextStyle(fontWeight: FontWeight.bold))),
-                  const SizedBox(width: 10),
-                  Expanded(child: InkWell(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _CreatorProfilePage(
-                      name: creator['name']!, handle: handle, bio: creator['bio']!,
-                      isFollowing: _following.contains(handle),
-                      onFollowChanged: (follow) => setState(() { if (follow) { _following.add(handle); } else { _following.remove(handle); } }),
-                      onBlocked: () => setState(() { _blocked.add(handle); _following.remove(handle); }),
-                    ))),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(creator['name']!, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      Text(handle, style: const TextStyle(fontSize: 11, color: Colors.white60)),
-                      Text(creator['bio']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white54)),
-                    ]),
-                  )),
-                  const SizedBox(width: 8),
-                  SizedBox(height: 34, child: FilledButton(
-                    onPressed: () => setState(() { if (isFollowing) { _following.remove(handle); } else { _following.add(handle); } }),
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 13), backgroundColor: isFollowing ? const Color(0xFF29243A) : const Color(0xFF7650C8)),
-                    child: Text(isFollowing ? 'Following' : 'Follow', style: const TextStyle(fontSize: 11)),
-                  )),
-                ]),
-              );
-            }),
-          ]),
-        ),
-      ),
-      if (filtered.isEmpty && matchingCreators.isEmpty && matchingHashtags.isEmpty)
-        const SliverFillRemaining(hasScrollBody: false, child: Center(child: Text('No results found. Try another search.')))
-      else
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-          sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.88,
+            filled: true,
+            fillColor: const Color(0xFF151827),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide.none,
             ),
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final item = filtered[index];
-              final colors = switch (item['colors']) {
-                'pink' => const [Color(0xFF7B285D), Color(0xFF24172F)],
-                'blue' => const [Color(0xFF214E78), Color(0xFF171C32)],
-                'orange' => const [Color(0xFF88502C), Color(0xFF2B1D2A)],
-                _ => const [Color(0xFF593B91), Color(0xFF211A3C)],
-              };
-              return InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => showModalBottomSheet<void>(
-                  context: context, backgroundColor: const Color(0xFF151827),
-                  builder: (sheetContext) => Padding(
-                    padding: const EdgeInsets.all(22),
-                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(item['title']!, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 6),
-                      Text(item['creator']!, style: const TextStyle(color: Colors.white60)),
-                      const SizedBox(height: 12),
-                      Text('Explore ${item['category']} content from the NOVA community.'),
-                      const SizedBox(height: 16),
-                      SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('Done'))),
-                    ]),
-                  ),
-                ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-                    border: Border.all(color: Colors.white.withOpacity(0.08)),
-                  ),
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Row(children: [
-                      const Icon(Icons.auto_awesome_rounded, size: 17, color: Colors.white70),
-                      const Spacer(),
-                      Text(item['category']!, style: const TextStyle(fontSize: 10, color: Colors.white70)),
-                    ]),
-                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(item['tag']!, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-                      const SizedBox(height: 5),
-                      Text(item['title']!, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 3),
-                      Text(item['creator']!, style: const TextStyle(fontSize: 11, color: Colors.white70)),
-                    ]),
-                  ]),
-                ),
-              );
-            }, childCount: filtered.length),
           ),
         ),
-    ]);
+        const SizedBox(height: 18),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: _results,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Padding(
+                padding: EdgeInsets.only(top: 70),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            if (snapshot.hasError) {
+              return Padding(
+                padding: const EdgeInsets.only(top: 40),
+                child: Center(child: Text('Could not load people: ' + snapshot.error.toString(), textAlign: TextAlign.center)),
+              );
+            }
+            final people = snapshot.data ?? [];
+            if (people.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.only(top: 70),
+                child: Column(children: [
+                  Icon(Icons.people_outline_rounded, size: 48, color: Colors.white54),
+                  SizedBox(height: 12),
+                  Text('No people found', style: TextStyle(fontWeight: FontWeight.bold)),
+                  SizedBox(height: 5),
+                  Text('Try another search, or invite people to join LUMIO.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+                ]),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_search.text.trim().isEmpty ? 'People on LUMIO' : 'Search results',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                ...people.map((person) {
+                  final id = person['id'] as String;
+                  final displayName = (person['display_name'] as String?)?.trim();
+                  final username = (person['username'] as String?) ?? 'lumio_user';
+                  final name = displayName == null || displayName.isEmpty ? username : displayName;
+                  final avatarUrl = person['avatar_url'] as String?;
+                  final following = _following.contains(id);
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 9),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF151827),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.white.withOpacity(.05)),
+                    ),
+                    child: Row(children: [
+                      CircleAvatar(
+                        radius: 24,
+                        backgroundColor: const Color(0xFF49327D),
+                        backgroundImage: avatarUrl == null || avatarUrl.isEmpty ? null : NetworkImage(avatarUrl),
+                        child: avatarUrl == null || avatarUrl.isEmpty
+                            ? Text(name.isEmpty ? '?' : name[0].toUpperCase())
+                            : null,
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text('@' + username, style: const TextStyle(fontSize: 12, color: Colors.white60)),
+                          if ((person['bio'] as String?)?.isNotEmpty == true)
+                            Text(person['bio'] as String, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                        ],
+                      )),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: !_followingLoaded || _busy.contains(id) ? null : () => _toggleFollow(id),
+                        child: _busy.contains(id)
+                            ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
+                            : Text(following ? 'Following' : 'Follow'),
+                      ),
+                    ]),
+                  );
+                }),
+              ],
+            );
+          },
+        ),
+      ],
+    );
   }
 }
-
 
 class _CreatorProfilePage extends StatefulWidget {
   const _CreatorProfilePage({required this.name, required this.handle, required this.bio, required this.isFollowing, required this.onFollowChanged, required this.onBlocked});
@@ -713,7 +842,7 @@ class _CreatorProfilePageState extends State<_CreatorProfilePage> {
 
 class _CreatePostPage extends StatefulWidget {
   const _CreatePostPage({required this.onPublish});
-  final void Function(String caption, String? imagePath) onPublish;
+  final Future<void> Function(String caption, String? imagePath) onPublish;
 
   @override
   State<_CreatePostPage> createState() => _CreatePostPageState();
@@ -724,6 +853,16 @@ class _CreatePostPageState extends State<_CreatePostPage> {
   final ImagePicker _picker = ImagePicker();
   XFile? _selectedImage;
   bool _pickingImage = false;
+  bool _publishing = false;
+  Future<void> _publish() async {
+    if (_publishing) return;
+    setState(() => _publishing = true);
+    try {
+      await widget.onPublish(_captionController.text.trim(), _selectedImage?.path);
+    } finally {
+      if (mounted) setState(() => _publishing = false);
+    }
+  }
   Future<void> _chooseImage() async {
     setState(() => _pickingImage = true);
     try {
@@ -789,22 +928,22 @@ class _CreatePostPageState extends State<_CreatePostPage> {
                 icon: _pickingImage ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.photo_library_outlined),
                 label: Text(_selectedImage == null ? 'Choose photo from gallery' : 'Change photo'),
               ),
-              const Text('Photo is attached locally for preview. Uploading it for other users requires cloud storage.', style: TextStyle(fontSize: 11, color: Colors.white60)),
+              const Text('Your photo and caption upload to your LUMIO account when you publish.', style: TextStyle(fontSize: 11, color: Colors.white60)),
             ],
           ),
         ),
         const SizedBox(height: 18),
         FilledButton.icon(
-          onPressed: hasText ? () => widget.onPublish(_captionController.text.trim(), _selectedImage?.path) : null,
-          icon: const Icon(Icons.send_rounded),
-          label: const Text('Publish post'),
+          onPressed: hasText && !_publishing ? _publish : null,
+          icon: _publishing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded),
+          label: Text(_publishing ? 'Publishing…' : 'Publish post'),
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(52),
             backgroundColor: const Color(0xFF7650C8),
           ),
         ),
         const SizedBox(height: 10),
-        const Text('Preview posts stay on this device session and are not uploaded to a server.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
+        const Text('Published posts are stored in your LUMIO account and can appear in the community feed.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
       ],
     );
   }
@@ -1321,8 +1460,7 @@ class _ReelsPageState extends State<_ReelsPage> {
 }
 
 class _ProfilePage extends StatefulWidget {
-  const _ProfilePage({required this.posts});
-  final List<Map<String, String>> posts;
+  const _ProfilePage({super.key});
   @override
   State<_ProfilePage> createState() => _ProfilePageState();
 }
@@ -1335,6 +1473,8 @@ class _ProfilePageState extends State<_ProfilePage> {
   String? _avatarUrl;
   bool _profileLoading = true;
   final UserProfileService _profileService = UserProfileService();
+  final SocialContentService _contentService = SocialContentService();
+  List<Map<String, dynamic>> _posts = [];
   int _followers = 0;
   int _following = 0;
   bool _privateAccount = false;
@@ -1359,6 +1499,8 @@ class _ProfilePageState extends State<_ProfilePage> {
   Future<void> _loadCloudProfile() async {
     try {
       final data = await _profileService.loadOrCreate();
+      final stats = await _contentService.loadMyStats();
+      final posts = await _contentService.loadMyPosts();
       if (!mounted) return;
       setState(() {
         _name = (data['display_name'] as String?)?.isNotEmpty == true ? data['display_name'] as String : _name;
@@ -1366,6 +1508,9 @@ class _ProfilePageState extends State<_ProfilePage> {
         _username = handle.startsWith('@') ? handle : '@$handle';
         _bio = (data['bio'] as String?) ?? _bio;
         _avatarUrl = data['avatar_url'] as String?;
+        _followers = stats['followers'] ?? 0;
+        _following = stats['following'] ?? 0;
+        _posts = posts;
         _profileLoading = false;
       });
     } catch (error) {
@@ -1443,29 +1588,9 @@ class _ProfilePageState extends State<_ProfilePage> {
   }
 
   Future<void> _switchAccount() async {
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Switch account'),
-        children: [
-          SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, 'LUMIO Creator'), child: const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(Icons.person)), title: Text('LUMIO Creator'), subtitle: Text('@nova_user'))),
-          SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, 'LUMIO Guest'), child: const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(Icons.person_outline)), title: Text('LUMIO Guest'), subtitle: Text('@nova_guest'))),
-          SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, 'add'), child: const ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.add_circle_outline), title: Text('Add another account'))),
-        ],
-      ),
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Multiple account switching is not available yet. Sign out to use another account.')),
     );
-    if (choice == null || !mounted) return;
-    if (choice == 'add') {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add account will be available after authentication is connected.')));
-      return;
-    }
-    setState(() {
-      _name = choice;
-      _username = choice == 'LUMIO Guest' ? '@nova_guest' : '@nova_user';
-      _bio = 'Welcome to my LUMIO profile ✨';
-      _avatarPath = null;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Switched to $choice (local preview).')));
   }
 
   Future<void> _confirmLogout() async {
@@ -1617,7 +1742,7 @@ class _ProfilePageState extends State<_ProfilePage> {
         ]),
         const SizedBox(width: 20),
         Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          _ProfileStat(value: widget.posts.length.toString(), label: 'Posts'),
+          _ProfileStat(value: _posts.length.toString(), label: 'Posts'),
           _ProfileStat(value: _followers.toString(), label: 'Followers'),
           _ProfileStat(value: _following.toString(), label: 'Following'),
         ])),
@@ -1651,7 +1776,7 @@ class _ProfilePageState extends State<_ProfilePage> {
       const SizedBox(height: 12),
       const Row(children: [Icon(Icons.grid_on_rounded, color: Color(0xFFB69CFF)), SizedBox(width: 8), Text('Your posts', style: TextStyle(fontWeight: FontWeight.bold))]),
       const SizedBox(height: 12),
-      if (widget.posts.isEmpty)
+      if (_posts.isEmpty)
         Container(
           padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 18),
           decoration: BoxDecoration(color: const Color(0xFF151827), borderRadius: BorderRadius.circular(16)),
@@ -1667,22 +1792,22 @@ class _ProfilePageState extends State<_ProfilePage> {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: widget.posts.length,
+          itemCount: _posts.length,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 4, mainAxisSpacing: 4),
           itemBuilder: (context, index) {
-            final post = widget.posts[index];
-            final path = post['imagePath'] ?? '';
+            final post = _posts[index];
+            final mediaUrl = post['resolved_media_url'] as String?;
             return ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: path.isNotEmpty && File(path).existsSync()
-                  ? Image.file(File(path), fit: BoxFit.cover)
-                  : Container(color: const Color(0xFF252039), child: const Icon(Icons.image_outlined, color: Colors.white54)),
+              child: mediaUrl != null && mediaUrl.isNotEmpty
+                  ? Image.network(mediaUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFF252039), child: const Icon(Icons.broken_image_outlined, color: Colors.white54)))
+                  : Container(color: const Color(0xFF252039), padding: const EdgeInsets.all(8), child: Center(child: Text((post['caption'] as String?) ?? '', maxLines: 4, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center))),
             );
           },
         ),
       if (_profileLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
       const SizedBox(height: 16),
-      const Text('Profile details and photo sync with your Supabase account. Posts and follower counts are still local preview data.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
+      const Text('Profile, posts, and follower counts are loaded from your LUMIO account.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
     ]);
   }
 }
