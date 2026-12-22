@@ -34,7 +34,7 @@ class _NovaSocialAppState extends State<NovaSocialApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'NOVA SOCIAL',
+      title: 'LUMIO',
       debugShowCheckedModeBanner: false,
       themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(
@@ -46,9 +46,9 @@ class _NovaSocialAppState extends State<NovaSocialApp> {
       ),
       darkTheme: ThemeData(
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF090B12),
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8B5CF6), brightness: Brightness.dark),
-        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF090B12), foregroundColor: Colors.white),
+        scaffoldBackgroundColor: const Color(0xFF070A12),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB8C4FF), brightness: Brightness.dark),
+        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF070A12), foregroundColor: Colors.white),
         useMaterial3: true,
       ),
       home: Builder(
@@ -90,8 +90,8 @@ class _SocialHomePageState extends State<SocialHomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF090B12),
-        title: const Text('NOVA SOCIAL',
+        backgroundColor: const Color(0xFF070A12),
+        title: const Text('LUMIO',
             style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.4)),
         actions: [
           IconButton(
@@ -134,62 +134,47 @@ class _SocialHomePageState extends State<SocialHomePage> {
 
   Widget _buildTab() {
     if (_tab == 1) return const _ExplorePage();
-    if (_tab == 2) return _CreatePostPage(onPublish: (caption, imagePath) {
-      setState(() {
-        _draftPosts.insert(0, {'caption': caption, 'tag': 'NEW POST', 'imagePath': imagePath ?? ''});
-        _tab = 0;
+    if (_tab == 2) {
+      return _CreatePostPage(onPublish: (caption, imagePath) {
+        setState(() => _tab = 0);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Publishing will be enabled when the post service is connected.')),
+        );
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Post added to this local preview feed.')),
-      );
-    });
+    }
     if (_tab == 3) return const _ReelsPage();
-    if (_tab == 4) return _ProfilePage(posts: _draftPosts);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [
-        ..._draftPosts.map((post) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: _PostCard(username: 'you', caption: post['caption']!, tag: post['tag']!, imagePath: post['imagePath'], initiallySaved: _isSaved(post), onSaveChanged: (saved) => _toggleSaved(post, saved)),
-        )),
-        SizedBox(
-          height: 104,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              _StoryBubble(label: 'Your story', isAdd: true, onTap: _addStory),
-              ..._stories.asMap().entries.map((entry) => _StoryBubble(
-                label: 'Your story ${entry.key + 1}',
-                onTap: () => _openStory(entry.key),
-              )),
-              _StoryBubble(label: 'Aarav', onTap: () => _showNotice('Aarav story')),
-              _StoryBubble(label: 'Meera', onTap: () => _showNotice('Meera story')),
-              _StoryBubble(label: 'Kabir', onTap: () => _showNotice('Kabir story')),
-              _StoryBubble(label: 'Ishita', onTap: () => _showNotice('Ishita story')),
-              _StoryBubble(label: 'Dev', onTap: () => _showNotice('Dev story')),
-            ],
-          ),
+    if (_tab == 4) return _ProfilePage(posts: const []);
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.auto_awesome_rounded, size: 52, color: Color(0xFFC6D0FF)),
+            const SizedBox(height: 18),
+            const Text(
+              'Your LUMIO world starts here',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Your feed will show real posts from people you connect with. No sample accounts or placeholder posts.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white60, height: 1.45),
+            ),
+            const SizedBox(height: 22),
+            FilledButton.icon(
+              onPressed: () => setState(() => _tab = 1),
+              icon: const Icon(Icons.explore_outlined),
+              label: const Text('Explore LUMIO'),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
-        _PostCard(
-          username: 'nova.community',
-          caption: 'Welcome to NOVA SOCIAL. Your space to connect, share and discover.',
-          tag: 'WELCOME',
-          initiallySaved: _isSaved({'username': 'nova.community', 'caption': 'Welcome to NOVA SOCIAL. Your space to connect, share and discover.', 'tag': 'WELCOME', 'imagePath': ''}),
-          onSaveChanged: (saved) => _toggleSaved({'username': 'nova.community', 'caption': 'Welcome to NOVA SOCIAL. Your space to connect, share and discover.', 'tag': 'WELCOME', 'imagePath': ''}, saved),
-        ),
-        const SizedBox(height: 14),
-        _PostCard(
-          username: 'nova.creators',
-          caption: 'A new community is taking shape. Share your ideas and meet your people.',
-          tag: 'COMMUNITY',
-          initiallySaved: _isSaved({'username': 'nova.creators', 'caption': 'A new community is taking shape. Share your ideas and meet your people.', 'tag': 'COMMUNITY', 'imagePath': ''}),
-          onSaveChanged: (saved) => _toggleSaved({'username': 'nova.creators', 'caption': 'A new community is taking shape. Share your ideas and meet your people.', 'tag': 'COMMUNITY', 'imagePath': ''}, saved),
-        ),
-      ],
+      ),
     );
   }
-
 
   String _postKey(Map<String, String> post) => (post['username'] ?? 'you') + '|' + (post['caption'] ?? '') + '|' + (post['tag'] ?? '') + '|' + (post['imagePath'] ?? '');
   bool _isSaved(Map<String, String> post) => _savedPosts.any((item) => _postKey(item) == _postKey(post));
@@ -1109,7 +1094,7 @@ class _PostCardState extends State<_PostCard> {
           ListTile(
             leading: const CircleAvatar(backgroundColor: Color(0xFF49327D), child: Icon(Icons.person)),
             title: Text(widget.username, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: const Text('NOVA SOCIAL'),
+            subtitle: const Text('LUMIO'),
             trailing: const Icon(Icons.more_horiz_rounded),
           ),
           GestureDetector(
@@ -1212,7 +1197,7 @@ class _PostDetailPageState extends State<_PostDetailPage> {
     appBar: AppBar(title: const Text('Post')),
     body: Column(children: [
       Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
-        ListTile(contentPadding: EdgeInsets.zero, leading: const CircleAvatar(backgroundColor: Color(0xFF49327D), child: Icon(Icons.person)), title: Text(widget.username, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: const Text('NOVA SOCIAL')),
+        ListTile(contentPadding: EdgeInsets.zero, leading: const CircleAvatar(backgroundColor: Color(0xFF49327D), child: Icon(Icons.person)), title: Text(widget.username, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: const Text('LUMIO')),
         const SizedBox(height: 8),
         ClipRRect(borderRadius: BorderRadius.circular(16), child: widget.imagePath != null && widget.imagePath!.isNotEmpty
           ? Image.file(File(widget.imagePath!), height: 300, width: double.infinity, fit: BoxFit.cover)
@@ -1343,9 +1328,9 @@ class _ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<_ProfilePage> {
-  String _name = 'NOVA Creator';
+  String _name = 'LUMIO Creator';
   String _username = '@nova_user';
-  String _bio = 'Welcome to my NOVA SOCIAL profile ✨';
+  String _bio = 'Welcome to my LUMIO profile ✨';
   String? _avatarPath;
   String? _avatarUrl;
   bool _profileLoading = true;
@@ -1398,7 +1383,7 @@ class _ProfilePageState extends State<_ProfilePage> {
     try {
       final url = await _profileService.uploadAvatar(File(picked.path));
       if (mounted) setState(() => _avatarUrl = url);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile photo synced to NOVA.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile photo synced to LUMIO.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Photo upload failed: $error')));
     }
@@ -1425,14 +1410,14 @@ class _ProfilePageState extends State<_ProfilePage> {
     );
     if (saved == true && mounted) {
       setState(() {
-        _name = name.text.trim().isEmpty ? 'NOVA Creator' : name.text.trim();
+        _name = name.text.trim().isEmpty ? 'LUMIO Creator' : name.text.trim();
         final handle = username.text.trim().replaceAll(' ', '');
         _username = handle.isEmpty ? '@nova_user' : (handle.startsWith('@') ? handle : '@$handle');
         _bio = bio.text.trim();
       });
       try {
         await _profileService.save(displayName: _name, username: _username, bio: _bio);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved to your NOVA account.')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved to your LUMIO account.')));
       } catch (error) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save profile: $error')));
       }
@@ -1463,8 +1448,8 @@ class _ProfilePageState extends State<_ProfilePage> {
       builder: (dialogContext) => SimpleDialog(
         title: const Text('Switch account'),
         children: [
-          SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, 'NOVA Creator'), child: const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(Icons.person)), title: Text('NOVA Creator'), subtitle: Text('@nova_user'))),
-          SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, 'NOVA Guest'), child: const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(Icons.person_outline)), title: Text('NOVA Guest'), subtitle: Text('@nova_guest'))),
+          SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, 'LUMIO Creator'), child: const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(Icons.person)), title: Text('LUMIO Creator'), subtitle: Text('@nova_user'))),
+          SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, 'LUMIO Guest'), child: const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Icon(Icons.person_outline)), title: Text('LUMIO Guest'), subtitle: Text('@nova_guest'))),
           SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, 'add'), child: const ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.add_circle_outline), title: Text('Add another account'))),
         ],
       ),
@@ -1476,8 +1461,8 @@ class _ProfilePageState extends State<_ProfilePage> {
     }
     setState(() {
       _name = choice;
-      _username = choice == 'NOVA Guest' ? '@nova_guest' : '@nova_user';
-      _bio = 'Welcome to my NOVA SOCIAL profile ✨';
+      _username = choice == 'LUMIO Guest' ? '@nova_guest' : '@nova_user';
+      _bio = 'Welcome to my LUMIO profile ✨';
       _avatarPath = null;
     });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Switched to $choice (local preview).')));
@@ -1488,7 +1473,7 @@ class _ProfilePageState extends State<_ProfilePage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Log out?'),
-        content: const Text('You will be signed out of your NOVA SOCIAL account on this device.'),
+        content: const Text('You will be signed out of your LUMIO account on this device.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Got it')),
@@ -1598,12 +1583,12 @@ class _ProfilePageState extends State<_ProfilePage> {
           SwitchListTile(secondary: const Icon(Icons.play_circle_outline), title: const Text('Autoplay videos'), value: _autoplayVideos, onChanged: (value) { setState(() => _autoplayVideos = value); updateSheet(() {}); }),
           SwitchListTile(secondary: const Icon(Icons.data_saver_off), title: const Text('Data saver'), subtitle: const Text('Reduce media data usage (preview setting).'), value: _dataSaver, onChanged: (value) { setState(() => _dataSaver = value); updateSheet(() {}); }),
           const Divider(color: Color(0xFF39304F)),
-          const ListTile(title: Text('Account management', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('Manage your NOVA SOCIAL account.')),
+          const ListTile(title: Text('Account management', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('Manage your LUMIO account.')),
           ListTile(leading: const Icon(Icons.switch_account_outlined), title: const Text('Switch account'), subtitle: const Text('Change the active preview profile'), onTap: () { Navigator.pop(sheetContext); _switchAccount(); }),
           ListTile(leading: const Icon(Icons.logout_rounded), title: const Text('Log out'), onTap: () { Navigator.pop(sheetContext); _confirmLogout(); }),
           ListTile(leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent), title: const Text('Delete account', style: TextStyle(color: Colors.redAccent)), subtitle: const Text('Requires secure account verification'), onTap: () { Navigator.pop(sheetContext); _requestDeleteAccount(); }),
           const Divider(color: Color(0xFF39304F)),
-          const ListTile(leading: Icon(Icons.info_outline), title: Text('About NOVA SOCIAL'), subtitle: Text('Your space. Your people. Your story.')),
+          const ListTile(leading: Icon(Icons.info_outline), title: Text('About LUMIO'), subtitle: Text('Your space. Your people. Your story.')),
           const Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Text('Settings are local preview preferences. Notifications, two-factor authentication and data controls will take effect after app services are connected.', style: TextStyle(fontSize: 11, color: Colors.white54))),
         ],
       ))),
