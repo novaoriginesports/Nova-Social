@@ -116,7 +116,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF070A12),
+      backgroundColor: const Color(0xFF090B14),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -147,51 +147,66 @@ class _AuthScreenState extends State<AuthScreen> {
                   Text(_isSignUp ? 'Create your account and join the community.' : 'Connect with people. Share your world.',
                       textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
                   const SizedBox(height: 34),
-                  if (_isSignUp) ...[
-                    _field(_name, 'Full name', Icons.person_outline, validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your name' : null),
-                    const SizedBox(height: 14),
-                  ],
-                  _field(_email, 'Email address', Icons.email_outlined,
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email address' : null),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _password,
-                    obscureText: _hidePassword,
-                    validator: (v) => (v == null || v.length < 6) ? 'Use at least 6 characters' : null,
-                    decoration: InputDecoration(
-                      labelText: 'Password', prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        onPressed: () => setState(() => _hidePassword = !_hidePassword),
-                        icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      ),
-                      filled: true, fillColor: const Color(0xFF252B3B),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+                  LiquidGlassSurface(
+                    radius: 28,
+                    blur: 20,
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_isSignUp) ...[
+                          _field(_name, 'Full name', Icons.person_outline, validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your name' : null),
+                          const SizedBox(height: 14),
+                        ],
+                        _field(_email, 'Email address', Icons.email_outlined,
+                            keyboardType: TextInputType.emailAddress,
+                            validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email address' : null),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _password,
+                          obscureText: _hidePassword,
+                          validator: (v) => (v == null || v.length < 6) ? 'Use at least 6 characters' : null,
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                              icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                            ),
+                            filled: true,
+                            fillColor: Colors.white.withValues(alpha: .075),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(17), borderSide: BorderSide.none),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        FilledButton(
+                          onPressed: _loading ? null : _submit,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFD5D3FF),
+                            foregroundColor: const Color(0xFF17152B),
+                            padding: const EdgeInsets.symmetric(vertical: 17),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+                          ),
+                          child: _loading
+                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                              : Text(_isSignUp ? 'Create account' : 'Sign in', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                        if (!_isSignUp)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _loading ? null : _resetPassword,
+                              child: const Text('Forgot password?'),
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: () => setState(() => _isSignUp = !_isSignUp),
+                          child: Text(_isSignUp ? 'Already have an account? Sign in' : 'New to LUMIO? Create an account'),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  FilledButton(
-                    onPressed: _loading ? null : _submit,
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 17),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                    child: _loading
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(_isSignUp ? 'Create account' : 'Sign in', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                  if (!_isSignUp)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _loading ? null : _resetPassword,
-                        child: const Text('Forgot password?'),
-                      ),
-                    ),
-                  const SizedBox(height: 15),
-                  TextButton(
-                    onPressed: () => setState(() => _isSignUp = !_isSignUp),
-                    child: Text(_isSignUp ? 'Already have an account? Sign in' : 'New to LUMIO? Create an account'),
-                  ),
-                  const SizedBox(height: 14),
                   const Text('Secure email authentication powered by Supabase.',
                       textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white38)),
                 ],
@@ -211,7 +226,7 @@ class _AuthScreenState extends State<AuthScreen> {
       validator: validator,
       decoration: InputDecoration(
         labelText: label, prefixIcon: Icon(icon), filled: true,
-        fillColor: const Color(0xFF151827),
+        fillColor: Colors.white.withValues(alpha: .075),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
       ),
     );
