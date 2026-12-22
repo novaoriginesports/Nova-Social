@@ -1790,92 +1790,116 @@ class _ProfilePageState extends State<_ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final avatar = _avatarPath;
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 28), children: [
-      Row(children: [
-        Stack(alignment: Alignment.bottomRight, children: [
-          CircleAvatar(
-            radius: 43,
-            backgroundColor: const Color(0xFF49327D),
-            backgroundImage: avatar != null ? FileImage(File(avatar)) : (_avatarUrl != null && _avatarUrl!.isNotEmpty ? NetworkImage(_avatarUrl!) : null) as ImageProvider?,
-            child: avatar == null && (_avatarUrl == null || _avatarUrl!.isEmpty) ? const Icon(Icons.person_rounded, size: 48) : null,
-          ),
-          Material(
-            color: const Color(0xFF8B5CF6),
-            shape: const CircleBorder(),
-            child: InkWell(onTap: _changePhoto, customBorder: const CircleBorder(), child: const Padding(
-              padding: EdgeInsets.all(7), child: Icon(Icons.camera_alt_rounded, size: 15, color: Colors.white),
-            )),
-          ),
-        ]),
-        const SizedBox(width: 20),
-        Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          _ProfileStat(value: _posts.length.toString(), label: 'Posts'),
-          _ProfileStat(value: _followers.toString(), label: 'Followers'),
-          _ProfileStat(value: _following.toString(), label: 'Following'),
-        ])),
-      ]),
-      const SizedBox(height: 18),
-      Row(children: [
-        Flexible(child: Text(_name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
-        if (_creatorMode) ...[
-          const SizedBox(width: 7),
-          const Icon(Icons.auto_awesome, size: 16, color: Color(0xFFB69CFF)),
-          const SizedBox(width: 4),
-          const Text('CREATOR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFB69CFF), letterSpacing: 1)),
-        ],
-      ]),
-      if (_verificationRequested) const Padding(
-        padding: EdgeInsets.only(top: 5),
-        child: Row(children: [Icon(Icons.hourglass_top_rounded, size: 14, color: Colors.amber), SizedBox(width: 5), Text('Verification request preview', style: TextStyle(fontSize: 11, color: Colors.amber))]),
-      ),
-      const SizedBox(height: 2),
-      Text(_username, style: const TextStyle(color: Colors.white60)),
-      const SizedBox(height: 8),
-      Text(_bio.isEmpty ? 'No bio yet.' : _bio),
-      const SizedBox(height: 16),
-      Row(children: [
-        Expanded(child: OutlinedButton.icon(onPressed: _editProfile, icon: const Icon(Icons.edit_outlined, size: 17), label: const Text('Edit profile'))),
-        const SizedBox(width: 10),
-        OutlinedButton(onPressed: _openSettings, child: const Icon(Icons.settings_outlined)),
-      ]),
-      const SizedBox(height: 22),
-      const Divider(color: Color(0xFF39304F)),
-      const SizedBox(height: 12),
-      const Row(children: [Icon(Icons.grid_on_rounded, color: Color(0xFFB69CFF)), SizedBox(width: 8), Text('Your posts', style: TextStyle(fontWeight: FontWeight.bold))]),
-      const SizedBox(height: 12),
-      if (_posts.isEmpty)
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 18),
-          decoration: BoxDecoration(color: const Color(0xFF151827), borderRadius: BorderRadius.circular(16)),
-          child: const Column(children: [
-            Icon(Icons.photo_library_outlined, size: 38, color: Colors.white54),
-            SizedBox(height: 10),
-            Text('No posts yet', style: TextStyle(fontWeight: FontWeight.bold)),
-            SizedBox(height: 4),
-            Text('Your posts will appear here after you publish.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 12)),
+    final ImageProvider? avatarImage = avatar != null
+        ? FileImage(File(avatar))
+        : (_avatarUrl != null && _avatarUrl!.isNotEmpty ? NetworkImage(_avatarUrl!) : null);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 125),
+      children: [
+        LiquidGlassSurface(
+          radius: 30, blur: 20,
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Stack(alignment: Alignment.bottomRight, children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(colors: [Color(0xFFDAD8FF), Color(0xFF9D8DFF), Color(0xFF6ED8E8)]),
+                    boxShadow: [BoxShadow(color: const Color(0xFF9B8CFF).withValues(alpha: .25), blurRadius: 24)],
+                  ),
+                  child: CircleAvatar(
+                    radius: 42, backgroundColor: const Color(0xFF29263E),
+                    backgroundImage: avatarImage,
+                    child: avatarImage == null ? const Icon(Icons.person_rounded, size: 45, color: Color(0xFFDAD8FF)) : null,
+                  ),
+                ),
+                Material(
+                  color: const Color(0xFFD5D3FF), shape: const CircleBorder(),
+                  child: InkWell(onTap: _changePhoto, customBorder: const CircleBorder(),
+                    child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.camera_alt_rounded, size: 15, color: Color(0xFF17152B)))),
+                ),
+              ]),
+              const SizedBox(width: 16),
+              Expanded(child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  _ProfileStat(value: _posts.length.toString(), label: 'Posts'),
+                  _ProfileStat(value: _followers.toString(), label: 'Followers'),
+                  _ProfileStat(value: _following.toString(), label: 'Following'),
+                ]),
+              )),
+            ]),
+            const SizedBox(height: 20),
+            Row(children: [
+              Flexible(child: Text(_name, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: -.45))),
+              if (_creatorMode) ...[
+                const SizedBox(width: 8), const Icon(Icons.auto_awesome_rounded, size: 16, color: Color(0xFFD0C8FF)),
+                const SizedBox(width: 4), const Text('CREATOR', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFFD0C8FF), letterSpacing: 1.3)),
+              ],
+            ]),
+            if (_verificationRequested) const Padding(
+              padding: EdgeInsets.only(top: 5),
+              child: Row(children: [Icon(Icons.hourglass_top_rounded, size: 14, color: Colors.amber), SizedBox(width: 5), Text('Verification request preview', style: TextStyle(fontSize: 11, color: Colors.amber))]),
+            ),
+            const SizedBox(height: 3),
+            Text(_username, style: const TextStyle(color: Color(0xFFB8B6C9), fontSize: 13)),
+            const SizedBox(height: 10),
+            Text(_bio.isEmpty ? 'No bio yet.' : _bio, style: const TextStyle(fontSize: 14, height: 1.4)),
+            const SizedBox(height: 18),
+            Row(children: [
+              Expanded(child: FilledButton.icon(
+                onPressed: _editProfile, icon: const Icon(Icons.edit_rounded, size: 17), label: const Text('Edit profile'),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFFD5D3FF), foregroundColor: const Color(0xFF17152B)),
+              )),
+              const SizedBox(width: 10),
+              LiquidGlassSurface(radius: 16, padding: EdgeInsets.zero, blur: 12,
+                child: IconButton(onPressed: _openSettings, icon: const Icon(Icons.tune_rounded), tooltip: 'Profile settings')),
+            ]),
           ]),
-        )
-      else
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _posts.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 4, mainAxisSpacing: 4),
-          itemBuilder: (context, index) {
-            final post = _posts[index];
-            final mediaUrl = post['resolved_media_url'] as String?;
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: mediaUrl != null && mediaUrl.isNotEmpty
+        ),
+        const SizedBox(height: 26),
+        Row(children: [
+          const Icon(Icons.grid_view_rounded, color: Color(0xFFD0C8FF), size: 21),
+          const SizedBox(width: 9),
+          const Text('Your moments', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -.25)),
+          const Spacer(),
+          Text(_posts.length.toString() + ' POSTS', style: const TextStyle(fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: Color(0xFFAAA8BC))),
+        ]),
+        const SizedBox(height: 13),
+        if (_posts.isEmpty)
+          LiquidGlassSurface(
+            radius: 26, blur: 16, padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 20),
+            child: Column(children: [
+              Container(width: 62, height: 62,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .07), border: Border.all(color: Colors.white.withValues(alpha: .13))),
+                child: const Icon(Icons.photo_library_outlined, size: 28, color: Color(0xFFC8C5E2))),
+              const SizedBox(height: 14),
+              const Text('Your gallery is waiting', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              const Text('Share your first moment and it will live here.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB8B6C9), fontSize: 12, height: 1.4)),
+            ]),
+          )
+        else
+          GridView.builder(
+            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: _posts.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 5, mainAxisSpacing: 5),
+            itemBuilder: (context, index) {
+              final post = _posts[index];
+              final mediaUrl = post['resolved_media_url'] as String?;
+              return ClipRRect(borderRadius: BorderRadius.circular(13),
+                child: mediaUrl != null && mediaUrl.isNotEmpty
                   ? Image.network(mediaUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFF252039), child: const Icon(Icons.broken_image_outlined, color: Colors.white54)))
                   : Container(color: const Color(0xFF252039), padding: const EdgeInsets.all(8), child: Center(child: Text((post['caption'] as String?) ?? '', maxLines: 4, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center))),
-            );
-          },
-        ),
-      if (_profileLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
-      const SizedBox(height: 16),
-      const Text('Profile, posts, and follower counts are loaded from your LUMIO account.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white54)),
-    ]);
+              );
+            },
+          ),
+        if (_profileLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
+        const SizedBox(height: 18),
+        const Text('Synced with your LUMIO account', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, letterSpacing: .4, color: Color(0xFF9290A4))),
+      ],
+    );
   }
 }
 
