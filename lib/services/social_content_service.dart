@@ -34,7 +34,7 @@ class SocialContentService {
   Future<List<Map<String, dynamic>>> loadMyPosts() async {
     final rows = await _client
         .from('posts')
-        .select('id,user_id,caption,media_url,media_type,created_at')
+        .select('id,user_id,caption,media_url,media_path,media_type,created_at')
         .eq('user_id', _uid)
         .order('created_at', ascending: false)
         .limit(100);
@@ -45,7 +45,7 @@ class SocialContentService {
     final rows = await _client
         .from('posts')
         .select(
-          'id,user_id,caption,media_url,media_type,created_at,'
+          'id,user_id,caption,media_url,media_path,media_type,created_at,'
           'profiles!posts_user_id_fkey(username,display_name,avatar_url)',
         )
         .order('created_at', ascending: false)
@@ -59,7 +59,7 @@ class SocialContentService {
     final resolved = <Map<String, dynamic>>[];
     for (final source in rows) {
       final row = Map<String, dynamic>.from(source);
-      final mediaPath = row['media_url'] as String?;
+      final mediaPath = (row['media_path'] ?? row['media_url']) as String?;
       if (mediaPath != null && mediaPath.isNotEmpty) {
         if (mediaPath.startsWith('http://') ||
             mediaPath.startsWith('https://')) {
@@ -99,6 +99,7 @@ class SocialContentService {
         'user_id': uid,
         'caption': caption.trim(),
         'media_url': mediaPath,
+        'media_path': mediaPath,
         'media_type': mediaType,
       });
     } catch (_) {
