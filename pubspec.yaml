@@ -1,5 +1,5 @@
-name: nova_social
-description: NOVA SOCIAL Android-first social networking app.
+name: lumio
+description: LUMIO Android-first social networking app.
 publish_to: 'none'
 version: 1.0.0+1
 environment:
