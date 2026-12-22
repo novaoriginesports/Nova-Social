@@ -371,7 +371,7 @@ class _HomeFeedPageState extends State<_HomeFeedPage> {
                       textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB8B6C9), height: 1.45)),
                     const SizedBox(height: 20),
                     FilledButton.icon(
-                      onPressed: () => Navigator.of(context).maybePop(),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _ExplorePage())),
                       icon: const Icon(Icons.explore_rounded),
                       label: const Text('Discover people'),
                       style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD5D3FF), foregroundColor: const Color(0xFF17152B)),
@@ -401,9 +401,9 @@ class _HomeFeedPageState extends State<_HomeFeedPage> {
               return Container(
                 margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF111522),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: Colors.white.withOpacity(.06)),
+                  color: Colors.white.withValues(alpha: .065),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: Colors.white.withValues(alpha: .13)),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -733,7 +733,7 @@ class _ExplorePageState extends State<_ExplorePage> {
               icon: const Icon(Icons.close_rounded),
             ),
             filled: true,
-            fillColor: const Color(0xFF151827),
+            fillColor: Colors.white.withValues(alpha: .075),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide.none,
@@ -786,9 +786,9 @@ class _ExplorePageState extends State<_ExplorePage> {
                     margin: const EdgeInsets.only(bottom: 9),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF151827),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.white.withOpacity(.05)),
+                      color: Colors.white.withValues(alpha: .065),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white.withValues(alpha: .12)),
                     ),
                     child: Row(children: [
                       CircleAvatar(
