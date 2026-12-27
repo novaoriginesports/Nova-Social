@@ -2,6 +2,19 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// One server page of inbox conversations.
+class ChatInboxPage {
+  const ChatInboxPage({
+    required this.conversations,
+    required this.nextOffset,
+    required this.hasMore,
+  });
+
+  final List<Map<String, dynamic>> conversations;
+  final int? nextOffset;
+  final bool hasMore;
+}
+
 /// Supabase-backed direct messaging. Supabase Auth is the identity source;
 /// messages and memberships are stored in Postgres.
 class ChatService {
@@ -20,11 +33,14 @@ class ChatService {
     return user.id;
   }
 
-  /// Loads real conversations from the JWT-verified chat-inbox Edge Function.
+  /// Loads one page from the JWT-verified chat-inbox Edge Function.
   /// The function derives the user identity from the access token; no UID is sent.
-  Future<List<Map<String, dynamic>>> loadInbox() async {
+  Future<ChatInboxPage> loadInbox({int offset = 0, int limit = 30}) async {
     currentUid; // Fail early when there is no signed-in user.
-    final response = await _client.functions.invoke('chat-inbox');
+    final response = await _client.functions.invoke(
+      'chat-inbox',
+      queryParameters: {'offset': '$offset', 'limit': '$limit'},
+    );
     if (response.status < 200 || response.status >= 300) {
       throw StateError('Chat inbox is temporarily unavailable.');
     }
@@ -32,10 +48,16 @@ class ChatService {
     if (payload is! Map || payload['conversations'] is! List) {
       throw const FormatException('Invalid chat inbox response.');
     }
-    return (payload['conversations'] as List)
+    final rows = (payload['conversations'] as List)
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList(growable: false);
+    final rawNextOffset = payload['next_offset'];
+    return ChatInboxPage(
+      conversations: rows,
+      nextOffset: rawNextOffset is num ? rawNextOffset.toInt() : null,
+      hasMore: payload['has_more'] == true,
+    );
   }
 
   /// Streams the signed-in user's chat membership rows.
