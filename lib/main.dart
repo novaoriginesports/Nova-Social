@@ -702,8 +702,15 @@ class _ChatsPageState extends State<_ChatsPage> {
                           style: const TextStyle(color: Colors.white54, fontSize: 11),
                         ),
                         onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Live message thread integration is the next step.')),
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => _ChatThreadPage(
+                                chatId: chat['chat_id'].toString(),
+                                otherUserId: chat['other_user_id'].toString(),
+                                otherName: name,
+                                avatarUrl: avatar,
+                              ),
+                            ),
                           );
                         },
                       );
@@ -711,6 +718,200 @@ class _ChatsPageState extends State<_ChatsPage> {
                   ),
                 );
               },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChatThreadPage extends StatefulWidget {
+  const _ChatThreadPage({
+    required this.chatId,
+    required this.otherUserId,
+    required this.otherName,
+    required this.avatarUrl,
+  });
+
+  final String chatId;
+  final String otherUserId;
+  final String otherName;
+  final String avatarUrl;
+
+  @override
+  State<_ChatThreadPage> createState() => _ChatThreadPageState();
+}
+
+class _ChatThreadPageState extends State<_ChatThreadPage> {
+  final ChatService _service = ChatService();
+  final TextEditingController _composer = TextEditingController();
+  final ScrollController _scroll = ScrollController();
+  bool _sending = false;
+
+  Future<void> _send() async {
+    final text = _composer.text.trim();
+    if (text.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    _composer.clear();
+    try {
+      await _service.sendText(chatId: widget.chatId, text: text);
+      if (_scroll.hasClients) {
+        await _scroll.animateTo(
+          _scroll.position.maxScrollExtent + 120,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        _composer.text = text;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Message could not be sent. Please try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _composer.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final myUid = _service.currentUid;
+    final avatar = widget.avatarUrl;
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null,
+              child: avatar.startsWith('https://')
+                  ? null
+                  : Text(widget.otherName.isEmpty ? 'N' : widget.otherName.substring(0, 1).toUpperCase()),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(widget.otherName,
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: StreamBuilder<List<Map<String, dynamic>>>(
+              stream: _service.watchMessages(widget.chatId),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return const Center(child: Text('Unable to load messages.'));
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final messages = snapshot.data!;
+                if (messages.isEmpty) {
+                  return const Center(
+                    child: Text('Say hello and start the conversation.',
+                      style: TextStyle(color: Colors.white54)),
+                  );
+                }
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (_scroll.hasClients) {
+                    _scroll.jumpTo(_scroll.position.maxScrollExtent);
+                  }
+                });
+                return ListView.builder(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
+                  itemCount: messages.length,
+                  itemBuilder: (context, index) {
+                    final message = messages[index];
+                    final mine = message['sender_id'] == myUid;
+                    final body = (message['body'] ?? '').toString();
+                    final isImage = message['message_type'] == 'image';
+                    final created = DateTime.tryParse(
+                      (message['created_at'] ?? '').toString())?.toLocal();
+                    final time = created == null ? '' :
+                      '${created.hour.toString().padLeft(2, '0')}:${created.minute.toString().padLeft(2, '0')}';
+                    return Align(
+                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * 0.78),
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: mine ? const Color(0xFF6841B8) :
+                            Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.only(
+                            topLeft: const Radius.circular(17),
+                            topRight: const Radius.circular(17),
+                            bottomLeft: Radius.circular(mine ? 17 : 5),
+                            bottomRight: Radius.circular(mine ? 5 : 17),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(isImage ? 'Photo' : body),
+                            if (time.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Text(time, style: const TextStyle(fontSize: 10, color: Colors.white60)),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _composer,
+                      minLines: 1,
+                      maxLines: 5,
+                      textCapitalization: TextCapitalization.sentences,
+                      onSubmitted: (_) => _send(),
+                      decoration: InputDecoration(
+                        hintText: 'Message...',
+                        filled: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    onPressed: _sending ? null : _send,
+                    icon: _sending
+                        ? const SizedBox(width: 18, height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.send_rounded),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
