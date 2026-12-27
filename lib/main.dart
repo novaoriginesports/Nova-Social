@@ -747,7 +747,11 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
   final ChatService _service = ChatService();
   final TextEditingController _composer = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  final ImagePicker _picker = ImagePicker();
+  final Set<String> _readMarked = <String>{};
   bool _sending = false;
+  bool _uploadingImage = false;
+  bool _isTyping = false;
 
   Future<void> _send() async {
     final text = _composer.text.trim();
@@ -755,15 +759,9 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
     setState(() => _sending = true);
     _composer.clear();
     try {
+      await _service.setTyping(chatId: widget.chatId, isTyping: false);
       await _service.sendText(chatId: widget.chatId, text: text);
-      if (_scroll.hasClients) {
-        await _scroll.animateTo(
-          _scroll.position.maxScrollExtent + 120,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-        );
-      }
-    } catch (error) {
+    } catch (_) {
       if (mounted) {
         _composer.text = text;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -775,9 +773,74 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
     }
   }
 
+  Future<void> _pickAndSendImage() async {
+    if (_uploadingImage) return;
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 82,
+      maxWidth: 1800,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _uploadingImage = true);
+    try {
+      await _service.sendImage(chatId: widget.chatId, image: File(picked.path));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo could not be sent. Check storage access and try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingImage = false);
+    }
+  }
+
+  void _onComposerChanged(String value) {
+    final next = value.trim().isNotEmpty;
+    if (next == _isTyping) return;
+    _isTyping = next;
+    _service.setTyping(chatId: widget.chatId, isTyping: next).catchError((_) {});
+  }
+
+  Widget _messageImage(String reference) {
+    return FutureBuilder<String>(
+      future: _service.resolveImageUrl(reference),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const SizedBox(
+            width: 190, height: 130,
+            child: Center(child: Icon(Icons.broken_image_outlined)),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const SizedBox(
+            width: 190, height: 130,
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          );
+        }
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.network(
+            snapshot.data!,
+            width: 220,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox(
+              width: 190, height: 130,
+              child: Center(child: Icon(Icons.broken_image_outlined)),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   void dispose() {
     _composer.dispose();
+    _scroll.dispose();
+    if (_isTyping) {
+      _service.setTyping(chatId: widget.chatId, isTyping: false).catchError((_) {});
+    }
     _scroll.dispose();
     super.dispose();
   }
@@ -800,9 +863,22 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(widget.otherName,
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              child: StreamBuilder<List<Map<String, dynamic>>>(
+                stream: _service.watchTyping(widget.chatId),
+                builder: (context, snapshot) {
+                  final typing = (snapshot.data ?? []).any((row) =>
+                    row['user_id'] == widget.otherUserId && row['is_typing'] == true);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.otherName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      Text(typing ? 'typing…' : 'NOVA chat',
+                        style: TextStyle(fontSize: 11, color: typing ? Colors.greenAccent : Colors.white54)),
+                    ],
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -813,23 +889,21 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
             child: StreamBuilder<List<Map<String, dynamic>>>(
               stream: _service.watchMessages(widget.chatId),
               builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return const Center(child: Text('Unable to load messages.'));
-                }
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+                if (snapshot.hasError) return const Center(child: Text('Unable to load messages.'));
+                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
                 final messages = snapshot.data!;
+                for (final message in messages) {
+                  final id = message['id']?.toString();
+                  if (message['sender_id'] != myUid && id != null && _readMarked.add(id)) {
+                    _service.markMessageRead(chatId: widget.chatId, messageId: id).catchError((_) {});
+                  }
+                }
                 if (messages.isEmpty) {
-                  return const Center(
-                    child: Text('Say hello and start the conversation.',
-                      style: TextStyle(color: Colors.white54)),
-                  );
+                  return const Center(child: Text('Say hello and start the conversation.',
+                    style: TextStyle(color: Colors.white54)));
                 }
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (_scroll.hasClients) {
-                    _scroll.jumpTo(_scroll.position.maxScrollExtent);
-                  }
+                  if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
                 });
                 return ListView.builder(
                   controller: _scroll,
@@ -840,23 +914,20 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
                     final mine = message['sender_id'] == myUid;
                     final body = (message['body'] ?? '').toString();
                     final isImage = message['message_type'] == 'image';
-                    final created = DateTime.tryParse(
-                      (message['created_at'] ?? '').toString())?.toLocal();
+                    final created = DateTime.tryParse((message['created_at'] ?? '').toString())?.toLocal();
                     final time = created == null ? '' :
                       '${created.hour.toString().padLeft(2, '0')}:${created.minute.toString().padLeft(2, '0')}';
                     return Align(
                       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                       child: Container(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.of(context).size.width * 0.78),
+                        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
                         margin: const EdgeInsets.symmetric(vertical: 4),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                         decoration: BoxDecoration(
                           color: mine ? const Color(0xFF6841B8) :
                             Theme.of(context).colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.only(
-                            topLeft: const Radius.circular(17),
-                            topRight: const Radius.circular(17),
+                            topLeft: const Radius.circular(17), topRight: const Radius.circular(17),
                             bottomLeft: Radius.circular(mine ? 17 : 5),
                             bottomRight: Radius.circular(mine ? 5 : 17),
                           ),
@@ -864,7 +935,13 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Text(isImage ? 'Photo' : body),
+                            if (isImage && (message['media_url'] ?? '').toString().isNotEmpty)
+                              _messageImage(message['media_url'].toString())
+                            else if (body.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                child: Text(body),
+                              ),
                             if (time.isNotEmpty) ...[
                               const SizedBox(height: 3),
                               Text(time, style: const TextStyle(fontSize: 10, color: Colors.white60)),
@@ -881,15 +958,23 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              padding: const EdgeInsets.fromLTRB(8, 8, 12, 10),
               child: Row(
                 children: [
+                  IconButton(
+                    tooltip: 'Send photo',
+                    onPressed: _uploadingImage ? null : _pickAndSendImage,
+                    icon: _uploadingImage
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.image_outlined),
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _composer,
                       minLines: 1,
                       maxLines: 5,
                       textCapitalization: TextCapitalization.sentences,
+                      onChanged: _onComposerChanged,
                       onSubmitted: (_) => _send(),
                       decoration: InputDecoration(
                         hintText: 'Message...',
@@ -906,9 +991,8 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
                   IconButton.filled(
                     onPressed: _sending ? null : _send,
                     icon: _sending
-                        ? const SizedBox(width: 18, height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.send_rounded),
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.send_rounded),
                   ),
                 ],
               ),
