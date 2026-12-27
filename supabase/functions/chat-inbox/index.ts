@@ -1,7 +1,5 @@
-// Supabase Edge Function: authenticated, privacy-preserving chat inbox.
-// Required function secrets: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
-// The service-role client is server-only and is used only after JWT verification.
-
+// Supabase Edge Function: authenticated, paginated chat inbox.
+// Required secrets: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -23,6 +21,16 @@ Deno.serve(async (req: Request) => {
   const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
   if (!tokenMatch) return json(401, { error: "missing_bearer_token" });
 
+  const url = new URL(req.url);
+  const rawOffset = Number(url.searchParams.get("offset") ?? "0");
+  const rawLimit = Number(url.searchParams.get("limit") ?? "30");
+  if (!Number.isInteger(rawOffset) || rawOffset < 0 ||
+      !Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 50) {
+    return json(400, { error: "invalid_pagination" });
+  }
+  const offset = rawOffset;
+  const limit = rawLimit;
+
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -30,7 +38,6 @@ Deno.serve(async (req: Request) => {
     return json(500, { error: "server_configuration_error" });
   }
 
-  // Verify the caller's JWT with Supabase Auth before using elevated access.
   const authClient = createClient(supabaseUrl, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${tokenMatch[1]}` } },
@@ -39,34 +46,42 @@ Deno.serve(async (req: Request) => {
   if (authError || !authData.user) return json(401, { error: "invalid_session" });
   const userId = authData.user.id;
 
-  // This client bypasses RLS. Never trust a user ID from request JSON;
-  // all queries below are anchored to the identity verified above.
+  // Elevated access is used only after JWT verification and is always scoped to userId.
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
   try {
-    const { data: ownMemberships, error: ownError } = await admin
+    const { data: memberships, error: membershipError } = await admin
       .from("chat_members")
       .select("chat_id")
-      .eq("user_id", userId);
-    if (ownError) throw ownError;
+      .eq("user_id", userId)
+      .order("chat_id", { ascending: true })
+      .range(offset, offset + limit);
+    if (membershipError) throw membershipError;
 
-    const chatIds = [...new Set((ownMemberships ?? []).map((row) => row.chat_id))];
-    if (chatIds.length === 0) return json(200, { conversations: [] });
+    const rows = memberships ?? [];
+    const hasMore = rows.length > limit;
+    const page = rows.slice(0, limit);
+    const chatIds = [...new Set(page.map((row) => row.chat_id))];
+    if (chatIds.length === 0) {
+      return json(200, { conversations: [], next_offset: null, has_more: false });
+    }
 
-    const [memberResult, chatResult, messageResult] = await Promise.all([
-      admin.from("chat_members").select("chat_id,user_id").in("chat_id", chatIds).neq("user_id", userId),
-      admin.from("chats").select("id,created_at,last_message_at").in("id", chatIds),
-      admin.from("messages").select("id,chat_id,sender_id,body,message_type,created_at")
-        .in("chat_id", chatIds).order("created_at", { ascending: false }).limit(500),
+    const [memberResult, chatResult] = await Promise.all([
+      admin.from("chat_members")
+        .select("chat_id,user_id")
+        .in("chat_id", chatIds)
+        .neq("user_id", userId),
+      admin.from("chats")
+        .select("id,created_at,last_message_at")
+        .in("id", chatIds),
     ]);
     if (memberResult.error) throw memberResult.error;
     if (chatResult.error) throw chatResult.error;
-    if (messageResult.error) throw messageResult.error;
 
-    const otherMembers = memberResult.data ?? [];
-    const otherIds = [...new Set(otherMembers.map((row) => row.user_id))];
+    const members = memberResult.data ?? [];
+    const otherIds = [...new Set(members.map((row) => row.user_id))];
     const { data: profiles, error: profileError } = otherIds.length
       ? await admin.from("profiles")
           .select("id,username,display_name,avatar_url")
@@ -74,20 +89,36 @@ Deno.serve(async (req: Request) => {
       : { data: [], error: null };
     if (profileError) throw profileError;
 
+    // Fetch one latest message per chat. A global LIMIT can silently omit
+    // previews for older conversations when the account has many chats.
+    const latestResults = await Promise.all(chatIds.map(async (chatId) => {
+      const result = await admin.from("messages")
+        .select("id,chat_id,sender_id,body,message_type,created_at")
+        .eq("chat_id", chatId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (result.error) throw result.error;
+      return [chatId, result.data] as const;
+    }));
+
     const profileById = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
     const chatById = new Map((chatResult.data ?? []).map((chat) => [chat.id, chat]));
-    const latestByChat = new Map<string, Record<string, unknown>>();
-    for (const message of messageResult.data ?? []) {
-      if (!latestByChat.has(message.chat_id)) latestByChat.set(message.chat_id, message);
+    const latestByChat = new Map(latestResults);
+    const firstOtherByChat = new Map<string, string>();
+    for (const member of members) {
+      if (!firstOtherByChat.has(member.chat_id)) firstOtherByChat.set(member.chat_id, member.user_id);
     }
 
-    const conversations = otherMembers.map((member) => {
-      const profile = profileById.get(member.user_id);
-      const chat = chatById.get(member.chat_id);
-      const latest = latestByChat.get(member.chat_id);
-      return {
-        chat_id: member.chat_id,
-        other_user_id: member.user_id,
+    const conversations = chatIds.flatMap((chatId) => {
+      const otherId = firstOtherByChat.get(chatId);
+      if (!otherId) return [];
+      const profile = profileById.get(otherId);
+      const chat = chatById.get(chatId);
+      const latest = latestByChat.get(chatId);
+      return [{
+        chat_id: chatId,
+        other_user_id: otherId,
         username: profile?.username ?? null,
         display_name: profile?.display_name ?? profile?.username ?? "NOVA user",
         avatar_url: profile?.avatar_url ?? null,
@@ -96,8 +127,8 @@ Deno.serve(async (req: Request) => {
         last_message_type: latest?.message_type ?? null,
         last_message_sender_id: latest?.sender_id ?? null,
         last_message_at: latest?.created_at ?? chat?.last_message_at ?? null,
-      };
-    }).filter((item) => item.display_name !== "NOVA user" || item.other_user_id);
+      }];
+    });
 
     conversations.sort((a, b) => {
       const aTime = a.last_message_at ? Date.parse(String(a.last_message_at)) : 0;
@@ -105,7 +136,11 @@ Deno.serve(async (req: Request) => {
       return bTime - aTime;
     });
 
-    return json(200, { conversations });
+    return json(200, {
+      conversations,
+      next_offset: hasMore ? offset + limit : null,
+      has_more: hasMore,
+    });
   } catch (error) {
     console.error("chat-inbox failed", error);
     return json(500, { error: "inbox_unavailable" });
