@@ -10,6 +10,8 @@ class ChatService {
 
   final SupabaseClient _client;
 
+  static const _chatMediaBucket = 'nova-posts';
+
   String get currentUid {
     final user = _client.auth.currentUser;
     if (user == null) {
@@ -71,23 +73,51 @@ class ChatService {
     );
   }
 
+  /// Uploads chat media under the authenticated user's top-level folder.
+  /// The object path (not a short-lived signed URL) is persisted in media_url.
   Future<void> sendImage({
     required String chatId,
     required File image,
   }) async {
     final uid = currentUid;
-    final path = 'chats/$chatId/$uid-${DateTime.now().microsecondsSinceEpoch}.jpg';
-    await _client.storage.from('nova-posts').upload(path, image);
-    final url = await _client.storage
-        .from('nova-posts')
-        .createSignedUrl(path, 60 * 60 * 24 * 7);
+    final path =
+        '$uid/chats/$chatId/$uid-${DateTime.now().microsecondsSinceEpoch}.jpg';
 
-    await _sendMessage(
-      chatId: chatId,
-      body: '',
-      messageType: 'image',
-      mediaUrl: url,
-    );
+    await _client.storage.from(_chatMediaBucket).upload(
+          path,
+          image,
+          fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            upsert: false,
+          ),
+        );
+
+    try {
+      await _sendMessage(
+        chatId: chatId,
+        body: '',
+        messageType: 'image',
+        mediaUrl: path,
+      );
+    } catch (_) {
+      // Avoid leaving an orphaned object when message creation fails.
+      await _client.storage.from(_chatMediaBucket).remove([path]);
+      rethrow;
+    }
+  }
+
+  /// Resolves both new object paths and legacy signed URLs.
+  /// Signed URLs are generated on demand so new chat images do not expire
+  /// merely because an old URL was stored in the messages table.
+  Future<String> resolveImageUrl(String mediaReference) async {
+    final uri = Uri.tryParse(mediaReference);
+    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
+      return mediaReference; // Backward compatibility for existing messages.
+    }
+
+    return _client.storage
+        .from(_chatMediaBucket)
+        .createSignedUrl(mediaReference, 60 * 60);
   }
 
   Future<void> _sendMessage({
