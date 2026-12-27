@@ -743,7 +743,7 @@ class _ChatThreadPage extends StatefulWidget {
   State<_ChatThreadPage> createState() => _ChatThreadPageState();
 }
 
-class _ChatThreadPageState extends State<_ChatThreadPage> {
+class _ChatThreadPageState extends State<_ChatThreadPage> with WidgetsBindingObserver {
   final ChatService _service = ChatService();
   final TextEditingController _composer = TextEditingController();
   final ScrollController _scroll = ScrollController();
@@ -752,6 +752,23 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
   bool _sending = false;
   bool _uploadingImage = false;
   bool _isTyping = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _service.setPresence(isOnline: true).catchError((_) {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final online = state == AppLifecycleState.resumed;
+    _service.setPresence(isOnline: online).catchError((_) {});
+    if (!online && _isTyping) {
+      _isTyping = false;
+      _service.setTyping(chatId: widget.chatId, isTyping: false).catchError((_) {});
+    }
+  }
 
   Future<void> _send() async {
     final text = _composer.text.trim();
@@ -836,6 +853,8 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _service.setPresence(isOnline: false).catchError((_) {});
     _composer.dispose();
     if (_isTyping) {
       _service.setTyping(chatId: widget.chatId, isTyping: false).catchError((_) {});
@@ -872,8 +891,20 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
                     children: [
                       Text(widget.otherName, maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                      Text(typing ? 'typing…' : 'NOVA chat',
-                        style: TextStyle(fontSize: 11, color: typing ? Colors.greenAccent : Colors.white54)),
+                      StreamBuilder<List<Map<String, dynamic>>>(
+                        stream: _service.watchPresence(),
+                        builder: (context, presenceSnapshot) {
+                          final rows = (presenceSnapshot.data ?? []).where(
+                            (row) => row['user_id'] == widget.otherUserId);
+                          final row = rows.isEmpty ? null : rows.first;
+                          final online = row?['is_online'] == true;
+                          final lastSeen = DateTime.tryParse((row?['last_seen'] ?? '').toString())?.toLocal();
+                          final status = typing ? 'typing…' : online ? 'Online' :
+                            lastSeen == null ? 'Offline' : 'Last seen ${lastSeen.hour.toString().padLeft(2, '0')}:${lastSeen.minute.toString().padLeft(2, '0')}';
+                          return Text(status, style: TextStyle(fontSize: 11,
+                            color: typing || online ? Colors.greenAccent : Colors.white54));
+                        },
+                      ),
                     ],
                   );
                 },
@@ -886,68 +917,80 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
         children: [
           Expanded(
             child: StreamBuilder<List<Map<String, dynamic>>>(
-              stream: _service.watchMessages(widget.chatId),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) return const Center(child: Text('Unable to load messages.'));
-                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-                final messages = snapshot.data!;
-                for (final message in messages) {
-                  final id = message['id']?.toString();
-                  if (message['sender_id'] != myUid && id != null && _readMarked.add(id)) {
-                    _service.markMessageRead(chatId: widget.chatId, messageId: id).catchError((_) {});
-                  }
-                }
-                if (messages.isEmpty) {
-                  return const Center(child: Text('Say hello and start the conversation.',
-                    style: TextStyle(color: Colors.white54)));
-                }
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
-                });
-                return ListView.builder(
-                  controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
-                  itemCount: messages.length,
-                  itemBuilder: (context, index) {
-                    final message = messages[index];
-                    final mine = message['sender_id'] == myUid;
-                    final body = (message['body'] ?? '').toString();
-                    final isImage = message['message_type'] == 'image';
-                    final created = DateTime.tryParse((message['created_at'] ?? '').toString())?.toLocal();
-                    final time = created == null ? '' :
-                      '${created.hour.toString().padLeft(2, '0')}:${created.minute.toString().padLeft(2, '0')}';
-                    return Align(
-                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                        decoration: BoxDecoration(
-                          color: mine ? const Color(0xFF6841B8) :
-                            Theme.of(context).colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.only(
-                            topLeft: const Radius.circular(17), topRight: const Radius.circular(17),
-                            bottomLeft: Radius.circular(mine ? 17 : 5),
-                            bottomRight: Radius.circular(mine ? 5 : 17),
+              stream: _service.watchReadReceipts(widget.chatId),
+              builder: (context, receiptSnapshot) {
+                final receipts = receiptSnapshot.data ?? const <Map<String, dynamic>>[];
+                return StreamBuilder<List<Map<String, dynamic>>>(
+                  stream: _service.watchMessages(widget.chatId),
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) return const Center(child: Text('Unable to load messages.'));
+                    if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+                    final messages = snapshot.data!;
+                    for (final message in messages) {
+                      final id = message['id']?.toString();
+                      if (message['sender_id'] != myUid && id != null && _readMarked.add(id)) {
+                        _service.markMessageRead(chatId: widget.chatId, messageId: id).catchError((_) {});
+                      }
+                    }
+                    if (messages.isEmpty) return const Center(child: Text('Say hello and start the conversation.',
+                      style: TextStyle(color: Colors.white54)));
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+                    });
+                    return ListView.builder(
+                      controller: _scroll,
+                      padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
+                      itemCount: messages.length,
+                      itemBuilder: (context, index) {
+                        final message = messages[index];
+                        final mine = message['sender_id'] == myUid;
+                        final body = (message['body'] ?? '').toString();
+                        final isImage = message['message_type'] == 'image';
+                        final messageId = message['id']?.toString();
+                        final isRead = mine && messageId != null && receipts.any((receipt) =>
+                          receipt['message_id']?.toString() == messageId &&
+                          receipt['user_id']?.toString() == widget.otherUserId);
+                        final created = DateTime.tryParse((message['created_at'] ?? '').toString())?.toLocal();
+                        final time = created == null ? '' :
+                          '${created.hour.toString().padLeft(2, '0')}:${created.minute.toString().padLeft(2, '0')}';
+                        return Align(
+                          alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                          child: Container(
+                            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+                            margin: const EdgeInsets.symmetric(vertical: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: mine ? const Color(0xFF6841B8) :
+                                Theme.of(context).colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.only(
+                                topLeft: const Radius.circular(17), topRight: const Radius.circular(17),
+                                bottomLeft: Radius.circular(mine ? 17 : 5),
+                                bottomRight: Radius.circular(mine ? 5 : 17)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (isImage && (message['media_url'] ?? '').toString().isNotEmpty)
+                                  _messageImage(message['media_url'].toString())
+                                else if (body.isNotEmpty)
+                                  Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                    child: Text(body)),
+                                if (time.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Row(mainAxisSize: MainAxisSize.min, children: [
+                                    Text(time, style: const TextStyle(fontSize: 10, color: Colors.white60)),
+                                    if (mine) ...[
+                                      const SizedBox(width: 5),
+                                      Text(isRead ? 'Seen' : 'Sent', style: TextStyle(fontSize: 10,
+                                        color: isRead ? Colors.lightBlueAccent : Colors.white60)),
+                                    ],
+                                  ]),
+                                ],
+                              ],
+                            ),
                           ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            if (isImage && (message['media_url'] ?? '').toString().isNotEmpty)
-                              _messageImage(message['media_url'].toString())
-                            else if (body.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                child: Text(body),
-                              ),
-                            if (time.isNotEmpty) ...[
-                              const SizedBox(height: 3),
-                              Text(time, style: const TextStyle(fontSize: 10, color: Colors.white60)),
-                            ],
-                          ],
-                        ),
-                      ),
+                        );
+                      },
                     );
                   },
                 );
