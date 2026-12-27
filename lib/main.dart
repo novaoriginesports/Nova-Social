@@ -680,7 +680,7 @@ class _ChatsPageState extends State<_ChatsPage> {
                       final name = (chat['display_name'] ?? 'NOVA user').toString();
                       final username = (chat['username'] ?? '').toString();
                       final avatar = (chat['avatar_url'] ?? '').toString();
-                      final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : 'N';
+                      final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'N';
                       return ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
                         leading: CircleAvatar(
