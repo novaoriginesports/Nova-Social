@@ -534,14 +534,20 @@ class _ChatsPage extends StatefulWidget {
 }
 
 class _ChatsPageState extends State<_ChatsPage> {
+  static const int _pageSize = 30;
   final TextEditingController _search = TextEditingController();
   final ChatService _chatService = ChatService();
-  late Future<List<Map<String, dynamic>>> _inbox;
+  final List<Map<String, dynamic>> _conversations = [];
+  int? _nextOffset;
+  bool _hasMore = false;
+  bool _loading = true;
+  bool _loadingMore = false;
+  Object? _error;
 
   @override
   void initState() {
     super.initState();
-    _inbox = _chatService.loadInbox();
+    _loadFirstPage();
   }
 
   @override
@@ -569,22 +575,80 @@ class _ChatsPageState extends State<_ChatsPage> {
     return '${date.day}/${date.month}';
   }
 
-  Future<void> _refresh() async {
-    final next = _chatService.loadInbox();
-    setState(() => _inbox = next);
-    await next;
+  Future<void> _loadFirstPage() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+        _conversations.clear();
+        _nextOffset = null;
+        _hasMore = false;
+      });
+    }
+    try {
+      final page = await _chatService.loadInbox(offset: 0, limit: _pageSize);
+      if (!mounted) return;
+      setState(() {
+        _conversations.addAll(page.conversations);
+        _nextOffset = page.nextOffset;
+        _hasMore = page.hasMore;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
   }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore || _nextOffset == null) return;
+    setState(() => _loadingMore = true);
+    try {
+      final page = await _chatService.loadInbox(
+        offset: _nextOffset!,
+        limit: _pageSize,
+      );
+      if (!mounted) return;
+      final knownIds = _conversations.map((row) => row['chat_id'].toString()).toSet();
+      final freshRows = page.conversations
+          .where((row) => !knownIds.contains(row['chat_id'].toString()))
+          .toList();
+      setState(() {
+        _conversations.addAll(freshRows);
+        _nextOffset = page.nextOffset;
+        _hasMore = page.hasMore;
+        _loadingMore = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load more conversations: $error')),
+      );
+    }
+  }
+
+  Future<void> _refresh() => _loadFirstPage();
 
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
+    final conversations = _conversations.where((chat) {
+      final name = (chat['display_name'] ?? '').toString().toLowerCase();
+      final username = (chat['username'] ?? '').toString().toLowerCase();
+      return name.contains(query) || username.contains(query);
+    }).toList(growable: false);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
             tooltip: 'Refresh conversations',
-            onPressed: _refresh,
+            onPressed: _loading ? null : _refresh,
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
@@ -599,12 +663,10 @@ class _ChatsPageState extends State<_ChatsPage> {
               decoration: InputDecoration(
                 hintText: 'Search people or conversations',
                 prefixIcon: const Icon(Icons.search),
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        onPressed: () { _search.clear(); setState(() {}); },
-                        icon: const Icon(Icons.close),
-                      ),
+                suffixIcon: _search.text.isEmpty ? null : IconButton(
+                  onPressed: () { _search.clear(); setState(() {}); },
+                  icon: const Icon(Icons.close),
+                ),
                 filled: true,
                 fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                 border: OutlineInputBorder(
@@ -615,110 +677,102 @@ class _ChatsPageState extends State<_ChatsPage> {
             ),
           ),
           Expanded(
-            child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _inbox,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.cloud_off_rounded, size: 42, color: Colors.white54),
-                          const SizedBox(height: 12),
-                          const Text('Could not load your conversations.'),
-                          const SizedBox(height: 12),
-                          FilledButton.icon(
-                            onPressed: _refresh,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Try again'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-                final conversations = (snapshot.data ?? [])
-                    .where((chat) {
-                      final name = (chat['display_name'] ?? '').toString().toLowerCase();
-                      final username = (chat['username'] ?? '').toString().toLowerCase();
-                      return name.contains(query) || username.contains(query);
-                    })
-                    .toList(growable: false);
-
-                if (conversations.isEmpty) {
-                  return RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      children: const [
-                        SizedBox(height: 90),
-                        Icon(Icons.forum_outlined, size: 54, color: Colors.white38),
-                        SizedBox(height: 16),
-                        Center(child: Text('No conversations yet')),
-                        SizedBox(height: 6),
-                        Center(child: Text('Start a chat with someone you follow.',
-                          style: TextStyle(color: Colors.white54))),
-                      ],
-                    ),
-                  );
-                }
-
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    itemCount: conversations.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1, indent: 68),
-                    itemBuilder: (context, index) {
-                      final chat = conversations[index];
-                      final name = (chat['display_name'] ?? 'NOVA user').toString();
-                      final username = (chat['username'] ?? '').toString();
-                      final avatar = (chat['avatar_url'] ?? '').toString();
-                      final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'N';
-                      return ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-                        leading: CircleAvatar(
-                          radius: 25,
-                          backgroundColor: const Color(0xFF49327D),
-                          backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null,
-                          child: avatar.startsWith('https://')
-                              ? null
-                              : Text(initial, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        ),
-                        title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text(
-                          username.isEmpty ? _preview(chat) : '@$username • ${_preview(chat)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: Text(
-                          _timeLabel(chat['last_message_at']),
-                          style: const TextStyle(color: Colors.white54, fontSize: 11),
-                        ),
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => _ChatThreadPage(
-                                chatId: chat['chat_id'].toString(),
-                                otherUserId: chat['other_user_id'].toString(),
-                                otherName: name,
-                                avatarUrl: avatar,
-                              ),
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(28),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.cloud_off_rounded, size: 42, color: Colors.white54),
+                            const SizedBox(height: 12),
+                            const Text('Could not load your conversations.'),
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              onPressed: _refresh,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Try again'),
                             ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
+                          ]),
+                        ),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: _refresh,
+                        child: conversations.isEmpty
+                            ? ListView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                children: const [
+                                  SizedBox(height: 90),
+                                  Icon(Icons.forum_outlined, size: 54, color: Colors.white38),
+                                  SizedBox(height: 16),
+                                  Center(child: Text('No conversations found')),
+                                  SizedBox(height: 6),
+                                  Center(child: Text('Start a chat with someone you follow.',
+                                    style: TextStyle(color: Colors.white54))),
+                                ],
+                              )
+                            : ListView.separated(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                itemCount: conversations.length + (_hasMore ? 1 : 0),
+                                separatorBuilder: (_, index) =>
+                                    index >= conversations.length - 1
+                                        ? const SizedBox.shrink()
+                                        : const Divider(height: 1, indent: 68),
+                                itemBuilder: (context, index) {
+                                  if (index >= conversations.length) {
+                                    return Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 16),
+                                      child: Center(
+                                        child: _loadingMore
+                                            ? const CircularProgressIndicator()
+                                            : OutlinedButton.icon(
+                                                onPressed: _loadMore,
+                                                icon: const Icon(Icons.expand_more_rounded),
+                                                label: const Text('Load more conversations'),
+                                              ),
+                                      ),
+                                    );
+                                  }
+                                  final chat = conversations[index];
+                                  final name = (chat['display_name'] ?? 'NOVA user').toString();
+                                  final username = (chat['username'] ?? '').toString();
+                                  final avatar = (chat['avatar_url'] ?? '').toString();
+                                  final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'N';
+                                  return ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+                                    leading: CircleAvatar(
+                                      radius: 25,
+                                      backgroundColor: const Color(0xFF49327D),
+                                      backgroundImage: avatar.startsWith('https://') ? NetworkImage(avatar) : null,
+                                      child: avatar.startsWith('https://')
+                                          ? null
+                                          : Text(initial, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                    ),
+                                    title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                    subtitle: Text(
+                                      username.isEmpty ? _preview(chat) : '@$username • ${_preview(chat)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    trailing: Text(
+                                      _timeLabel(chat['last_message_at']),
+                                      style: const TextStyle(color: Colors.white54, fontSize: 11),
+                                    ),
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => _ChatThreadPage(
+                                          chatId: chat['chat_id'].toString(),
+                                          otherUserId: chat['other_user_id'].toString(),
+                                          otherName: name,
+                                          avatarUrl: avatar,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
           ),
         ],
       ),
