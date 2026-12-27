@@ -837,7 +837,6 @@ class _ChatThreadPageState extends State<_ChatThreadPage> {
   @override
   void dispose() {
     _composer.dispose();
-    _scroll.dispose();
     if (_isTyping) {
       _service.setTyping(chatId: widget.chatId, isTyping: false).catchError((_) {});
     }
