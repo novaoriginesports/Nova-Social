@@ -64,6 +64,28 @@ class ChatService {
       throw ArgumentError('You cannot message yourself.');
     }
 
+    // Reuse an existing direct conversation before creating another one.
+    // A database uniqueness constraint/RPC is still required to make this
+    // race-safe when both users start a chat at the same time.
+    final ownRows = await _client
+        .from('chat_members')
+        .select('chat_id')
+        .eq('user_id', uid);
+    final ownChatIds = (ownRows as List)
+        .map((row) => row['chat_id'].toString())
+        .toList(growable: false);
+
+    if (ownChatIds.isNotEmpty) {
+      final otherRows = await _client
+          .from('chat_members')
+          .select('chat_id')
+          .eq('user_id', otherUid)
+          .inFilter('chat_id', ownChatIds);
+      if ((otherRows as List).isNotEmpty) {
+        return otherRows.first['chat_id'].toString();
+      }
+    }
+
     final chat = await _client
         .from('chats')
         .insert({'created_by': uid})
@@ -71,10 +93,16 @@ class ChatService {
         .single();
 
     final chatId = chat['id'] as String;
-    await _client.from('chat_members').insert([
-      {'chat_id': chatId, 'user_id': uid},
-      {'chat_id': chatId, 'user_id': otherUid},
-    ]);
+    try {
+      await _client.from('chat_members').insert([
+        {'chat_id': chatId, 'user_id': uid},
+        {'chat_id': chatId, 'user_id': otherUid},
+      ]);
+    } catch (_) {
+      // Do not leave an empty chat if membership creation fails.
+      await _client.from('chats').delete().eq('id', chatId);
+      rethrow;
+    }
     return chatId;
   }
 
