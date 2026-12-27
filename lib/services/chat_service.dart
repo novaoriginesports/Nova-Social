@@ -20,6 +20,24 @@ class ChatService {
     return user.id;
   }
 
+  /// Loads real conversations from the JWT-verified chat-inbox Edge Function.
+  /// The function derives the user identity from the access token; no UID is sent.
+  Future<List<Map<String, dynamic>>> loadInbox() async {
+    currentUid; // Fail early when there is no signed-in user.
+    final response = await _client.functions.invoke('chat-inbox');
+    if (response.status < 200 || response.status >= 300) {
+      throw StateError('Chat inbox is temporarily unavailable.');
+    }
+    final payload = response.data;
+    if (payload is! Map || payload['conversations'] is! List) {
+      throw const FormatException('Invalid chat inbox response.');
+    }
+    return (payload['conversations'] as List)
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
   /// Streams the signed-in user's chat membership rows.
   /// Each row contains chat_id and user_id.
   Stream<List<Map<String, dynamic>>> watchChats() {
