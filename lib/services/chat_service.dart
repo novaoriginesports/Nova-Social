@@ -120,6 +120,76 @@ class ChatService {
         .createSignedUrl(mediaReference, 60 * 60);
   }
 
+  /// Marks a received message as read. RLS prevents marking your own message.
+  Future<void> markMessageRead({
+    required String chatId,
+    required String messageId,
+  }) async {
+    final uid = currentUid;
+    await _client.from('message_reads').upsert(
+      {
+        'message_id': messageId,
+        'chat_id': chatId,
+        'user_id': uid,
+      },
+      onConflict: 'message_id,user_id',
+      ignoreDuplicates: true,
+    );
+  }
+
+  /// Realtime stream of read receipts for one chat.
+  Stream<List<Map<String, dynamic>>> watchReadReceipts(String chatId) {
+    return _client
+        .from('message_reads')
+        .stream(primaryKey: ['message_id', 'user_id'])
+        .eq('chat_id', chatId);
+  }
+
+  /// Updates the current user's typing indicator for a chat.
+  Future<void> setTyping({
+    required String chatId,
+    required bool isTyping,
+  }) async {
+    final uid = currentUid;
+    await _client.from('chat_typing').upsert(
+      {
+        'chat_id': chatId,
+        'user_id': uid,
+        'is_typing': isTyping,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      onConflict: 'chat_id,user_id',
+    );
+  }
+
+  /// Realtime typing state for members of a chat.
+  Stream<List<Map<String, dynamic>>> watchTyping(String chatId) {
+    return _client
+        .from('chat_typing')
+        .stream(primaryKey: ['chat_id', 'user_id'])
+        .eq('chat_id', chatId);
+  }
+
+  /// Publishes this account's online/last-seen state.
+  Future<void> setPresence({required bool isOnline}) async {
+    final uid = currentUid;
+    await _client.from('chat_presence').upsert(
+      {
+        'user_id': uid,
+        'is_online': isOnline,
+        'last_seen': DateTime.now().toUtc().toIso8601String(),
+      },
+      onConflict: 'user_id',
+    );
+  }
+
+  /// Watches presence rows visible to the current user.
+  Stream<List<Map<String, dynamic>>> watchPresence() {
+    return _client
+        .from('chat_presence')
+        .stream(primaryKey: ['user_id']);
+  }
+
   Future<void> _sendMessage({
     required String chatId,
     required String body,
